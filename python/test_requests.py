@@ -1,0 +1,98 @@
+import requests
+from util import * 
+
+def test1(url):
+    r = requests.get(url)
+    print(r.status_code)
+    print(r.url)
+    print(r.text)
+    print(r.headers)
+    print(r.encoding)
+    print(r.ok)
+    print(r.reason)
+    print(r.request)
+
+def test2(url):
+    reqobj = {
+        "version": "1.0",
+        "job_id": "",
+        "job_type": "get_leader",
+        "timestamp": str(getTime()),
+        "user_name": "test"
+            }
+    r = requests.post(url, data=json.dumps(reqobj))
+    print(r.text)
+    repobj = r.json()
+    print(repobj['attachment']['ipPort'])
+    # should be 'Done' if no error
+    print(repobj['status'])
+    # 0 means ok.
+    print(repobj['error_code']) 
+    # should be Ok if no error
+    print(repobj['error_info'])
+    # 200 is ok
+    print(r.status_code)
+    print(r.url)
+    # True means ok
+    print(r.ok)
+
+def test3():
+    urls="192.168.0.110:58005,192.168.0.111:58005,192.168.0.100:58005"
+    worker = getCDCPrimary(urls)
+    print("primary: " + worker)
+
+def test4():
+    conn = getMySQLConn("192.168.0.16", 3306, "cdcuser", "cdcpasswd", "cdcdb")
+    cols = getColNames(conn, "t1")
+    colist =",".join(cols)
+    print(",".join(cols))
+    csr = conn.cursor()
+    f = open('resultf', 'w')
+    csr.execute("select %s from t1 order by %s" % (colist, colist))
+    rows = csr.fetchall()
+    for row in rows:
+        print('[%s]->%s' % (colist, row), file=f)
+    csr.close()
+    f.close()
+    conn.close()
+
+def test5():
+    conn = getMySQLConn("192.168.0.16", 3306, "cdcuser", "cdcpasswd", "cdcdb")
+    cols = getColNames(conn, "t1")
+    colist =",".join(cols)
+    dumpTableToFile(conn, "t1", colist, "resultf")
+    conn.close()
+
+def test6():
+    conn1 = getMySQLConn("192.168.0.16", 3306, "cdcuser", "cdcpasswd", "cdcdb")
+    conn2 = getMySQLConn("192.168.0.110", 47002, "abc", "abc", "cdcdb")
+    compareTable(conn1, conn2, "t1")
+    conn1.close()
+    conn2.close()
+
+def test7():
+    conn = getMySQLConn("192.168.0.16", 3306, "cdcuser", "cdcpasswd", "cdcdb")
+    cols = getTableNames(conn)
+    print(str(cols))
+    conn.close()
+
+def test8():
+    conn1 = getMySQLConn("192.168.0.16", 3306, "cdcuser", "cdcpasswd", "cdcdb")
+    conn2 = getMySQLConn("192.168.0.110", 47002, "abc", "abc", "cdcdb")
+    cur1 = conn1.cursor()
+    cur2 = conn2.cursor()
+    gtid1 = getMySQLGTID(cur1)
+    print("mysql gtid:%s" % gtid1)
+    gtids2 = getKlustronGTIDs(cur2)
+    print("klustron gtids:%s" % str(gtids2))
+    cur1.close()
+    cur2.close()
+
+if __name__ == '__main__':
+    #test2("http://192.168.0.110:58005/kunlun_cdc")
+    #test3()
+    #test4()
+    #test5()
+    #test6()
+    #test7()
+    #test8()
