@@ -6,9 +6,9 @@ import re
 
 from util import *
 
-def checkMysqlToKlustron(job_params, mysql_params, klustron_params, debug=False):
+def checkProcess(job_params, params1, params2, src, dest, debug=False):
     if debug:
-        print("from mysql to klustron")
+        print("from %s to %s" % (src, dest))
         print("job_params:\n%s" % str(job_params))
         print("mysql_params:\n%s" % str(mysql_params))
         print("klustron_params:\n%s" % str(klustron_params))
@@ -21,16 +21,23 @@ def checkMysqlToKlustron(job_params, mysql_params, klustron_params, debug=False)
             job_params['job_name'], job_params['dump_tables'], debug)
     if debug:
         time.sleep(30)
-    params = mysql_params
+    params = params1
     conn1 = getMySQLConn(params['host'], params['port'], params['user'],
             params['password'], params['db'])
     csr1 = conn1.cursor()
-    gtid1 = getMySQLGTID(csr1)
-    gtidpos1 = "-1@%s" % gtid1
+    if src == 'mysql':
+        gtid = getMySQLGTID(csr1)
+        gtidpos = "-1@%s" % gtid
+    else:
+        gtids = getKlustronGTIDs(csr1)
+        strs = []
+        for idp in gtids:
+            strs.append("@".join(idp))
+        gtidpos = ";".join(strs)
     if debug:
-        print("gtidpos1:"+gtidpos1)
+        print("gtidpos:"+gtidpos)
     ret = cdcStopGtidsPos(worker, job_params['metadbs'],
-            job_params['job_name'], job_params['dump_tables'],  gtidpos1, debug)
+            job_params['job_name'], job_params['dump_tables'],  gtidpos, debug)
     if debug:
         print("set stop gtids pos at %s : %s" % (str(time.ctime()), str(ret)))
     waitForGTIDPos(worker, job_params['metadbs'],
@@ -40,7 +47,7 @@ def checkMysqlToKlustron(job_params, mysql_params, klustron_params, debug=False)
     if debug:
         print("start dispatch write at %s : %s" % (str(time.ctime()), str(ret)))
     tbs=getTableNamesCursor(csr1)
-    params = klustron_params
+    params = params2
     conn2 = getMySQLConn(params['host'], params['port'], params['user'],
             params['password'], params['db'])
     csr2 = conn2.cursor()
@@ -57,12 +64,6 @@ def checkMysqlToKlustron(job_params, mysql_params, klustron_params, debug=False)
     csr1.close()
     conn2.close()
     conn1.close()
-
-def checkKlustronToMysql(job_params, mysql_params, klustron_params, debug=False):
-    print("from klustron to mysql")
-    print("job_params:\n%s" % str(job_params))
-    print("mysql_params:\n%s" % str(mysql_params))
-    print("klustron_params:\n%s" % str(klustron_params))
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description='Specify the arguments.')
@@ -105,9 +106,9 @@ if __name__ == '__main__':
             "db": args.klustron_db
             }
     if args.src == "mysql" and args.dest == "klustron":
-        checkMysqlToKlustron(job_params, mysql_params, klustron_params, args.debug)
+        checkProcess(job_params, mysql_params, klustron_params, args.src, args.dest, args.debug)
     elif args.src == 'klustron' and args.dest == 'mysql':
-        checkKlustronToMysql(job_params, mysql_params, klustron_params, args.debug)
+        checkProcess(job_params, klustron_params, mysql_params, args.src, args.dest, args.debug)
     else:
         print("bad direction from %s to %s" % (args.src, args.dest))
         sys.exit(1)

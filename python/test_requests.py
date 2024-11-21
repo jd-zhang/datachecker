@@ -90,9 +90,15 @@ def test8():
     gtid1 = getMySQLGTID(cur1)
     print("mysql gtid:%s" % gtid1)
     gtids2 = getKlustronGTIDs(cur2)
+    strs = []
+    for idp in gtids2:
+        strs.append("@".join(idp))
+    gtids2 = ";".join(strs)
     print("klustron gtids:%s" % str(gtids2))
     cur1.close()
     cur2.close()
+    conn1.close()
+    conn2.close()
 
 def test9(jobname, maddr, dumptables, cdcaddr):
     worker = getCDCPrimary(cdcaddr)
@@ -133,11 +139,11 @@ if __name__ == '__main__':
     #test5()
     #test6()
     #test7()
-    #test8()
+    test8()
     jobname="mysql"
     maddr="192.168.0.16:3306"
     dumptables="cdcdb.*"
     cdcaddr="192.168.0.136:18002"
-    test9(jobname, maddr, dumptables, cdcaddr)
+    #test9(jobname, maddr, dumptables, cdcaddr)
     
 
