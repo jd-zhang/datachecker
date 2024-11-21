@@ -1,5 +1,6 @@
 import requests
 from util import * 
+import re
 
 def test1(url):
     r = requests.get(url)
@@ -38,6 +39,11 @@ def test2(url):
 
 def test3():
     urls="192.168.0.110:58005,192.168.0.111:58005,192.168.0.100:58005"
+    worker = getCDCPrimary(urls)
+    print("primary: " + worker)
+
+def test3b():
+    urls="192.168.0.136:18002"
     worker = getCDCPrimary(urls)
     print("primary: " + worker)
 
@@ -88,11 +94,50 @@ def test8():
     cur1.close()
     cur2.close()
 
+def test9(jobname, maddr, dumptables, cdcaddr):
+    worker = getCDCPrimary(cdcaddr)
+    ret = cdcStopDumpJob(worker, maddr, jobname, dumptables, True)
+    print("stop dump job at %s : %s" % (str(time.ctime()), str(ret)))
+    waitForStopDump(worker, maddr, jobname, dumptables, True)
+    time.sleep(50)
+    conn1 = getMySQLConn("192.168.0.16", 3306, "cdcuser", "cdcpasswd", "cdcdb")
+    conn2 = getMySQLConn("192.168.0.110", 47002, "abc", "abc", "cdcdb")
+    csr1 = conn1.cursor()
+    csr2 = conn2.cursor()
+    gtid1 = getMySQLGTID(csr1)
+    gtidpos1 = "-1@%s" % gtid1
+    print("gtidpos1:"+gtidpos1)
+    ret = cdcStopGtidsPos(worker, maddr, jobname, dumptables, gtidpos1, True)
+    print("stop gtids pos at %s : %s" % (str(time.ctime()), str(ret)))
+    waitForGTIDPos(worker, maddr, jobname, dumptables, True)
+    ret = cdcStartDispatchWrite(worker, maddr, jobname, dumptables, True)
+    print("start dispatch write at %s : %s" % (str(time.ctime()), str(ret)))
+    tbs=getTableNamesCursor(csr1)
+    for tb in tbs:
+        reobj = re.match(dumptables, '%s.%s' % ("cdcdb", tb))
+        if reobj is not None:
+            print('checking table %s' % tb)
+            cols = getColNamesCursor(csr1,  tb)
+            colist=",".join(cols)
+            compareTableCursor(csr1, csr2, tb, colist)
+    csr1.close()
+    csr2.close()
+    conn1.close()
+    conn2.close()
+
 if __name__ == '__main__':
     #test2("http://192.168.0.110:58005/kunlun_cdc")
     #test3()
+    #test3b()
     #test4()
     #test5()
     #test6()
     #test7()
     #test8()
+    jobname="mysql"
+    maddr="192.168.0.16:3306"
+    dumptables="cdcdb.*"
+    cdcaddr="192.168.0.136:18002"
+    test9(jobname, maddr, dumptables, cdcaddr)
+    
+

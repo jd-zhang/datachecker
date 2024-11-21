@@ -115,7 +115,18 @@ def compareTable(conn1, conn2, table_name):
 def getCDCEndPoint(ipport):
     return "http://"+ipport+"/kunlun_cdc"
 
-def getCDCPrimary(urls):
+def postRequests(url, reqdata, maxtry=10):
+    i = 0
+    while i < maxtry:
+        try:
+            r = requests.post(url, data=reqdata)
+            return r
+        except requests.exceptions.RequestException as ex:
+            time.sleep(10)
+        i += 1
+    raise RuntimeError("fail to send request to %s" % url)
+
+def getCDCPrimary(urls, debug=False):
     urllist=urls.split(",")
     reqobj = {
         "version": "1.0",
@@ -127,11 +138,12 @@ def getCDCPrimary(urls):
     reqstr = json.dumps(reqobj)
     for u in urllist:
         u = getCDCEndPoint(u)
-        r = requests.post(u, reqstr)
+        r = postRequests(u, reqstr)
         if not r.ok:
             continue
         repobj = r.json()
-        #print(repobj['error_code'])
+        if debug:
+            print("get_leader response:"+str(repobj))
         if repobj['error_code'] == '0':
             return repobj['attachment']['ipPort']
     return None
@@ -145,6 +157,7 @@ def getMySQLGTID(cur):
         cur.execute('select @@gtid_executed')
         row = cur.fetchall()[0]
         gtid = getString(row[0])
+        cur.execute('unlock tables')
         cur.execute('start transaction with consistent snapshot')
         return gtid
     except mysql.connector.errors.InterfaceError as err:
@@ -167,7 +180,7 @@ def getKlustronGTIDs(cur):
         raise
     return None
 
-def cdcStopDumpJob(ipport, metadb, clsuter_name, dump_tables):
+def cdcStopDumpJob(ipport, metadb, cluster_name, dump_tables, debug=False):
     reqobj = {
         "version": "1.0",
         "job_id": "",
@@ -182,18 +195,22 @@ def cdcStopDumpJob(ipport, metadb, clsuter_name, dump_tables):
         }
     reqstr = json.dumps(reqobj)
     endp = getCDCEndPoint(ipport)
-    r = requests.post(endp, data=reqstr)
+    r = postRequests(endp, reqstr)
     if not r.ok:
+        if debug:
+            print("bad return code for stop_dump_job")
         return False
     repobj = r.json()
+    if debug:
+        print("stop_dump_job response:"+str(repobj))
     errcode = repobj['error_code']
     status = repobj['status']
-    if errorcode == '0' and status == 'Done':
+    if errcode == '0' and status == 'Done':
         return True
     else:
         return False
 
-def cdcStopGtidsPos(ipport, metadb, clsuter_name, dump_tables, gtidspos):
+def cdcStopGtidsPos(ipport, metadb, cluster_name, dump_tables, gtidspos, debug=False):
     reqobj = {
         "version": "1.0",
         "job_id": "",
@@ -209,18 +226,22 @@ def cdcStopGtidsPos(ipport, metadb, clsuter_name, dump_tables, gtidspos):
         }
     reqstr = json.dumps(reqobj)
     endp = getCDCEndPoint(ipport)
-    r = requests.post(endp, data=reqstr)
+    r = postRequests(endp, reqstr)
     if not r.ok:
+        if debug:
+            print("bad return code for stop_gtids_pos")
         return False
     repobj = r.json()
+    if debug:
+        print("stop_gtids_pos response:"+str(repobj))
     errcode = repobj['error_code']
     status = repobj['status']
-    if errorcode == '0' and status == 'Done':
+    if errcode == '0' and status == 'Done':
         return True
     else:
         return False
 
-def cdcGetJobState(ipport, metadb, clsuter_name, dump_tables):
+def cdcGetJobState(ipport, metadb, cluster_name, dump_tables):
     reqobj = {
         "version": "1.0",
         "job_id": "",
@@ -235,44 +256,54 @@ def cdcGetJobState(ipport, metadb, clsuter_name, dump_tables):
         }
     reqstr = json.dumps(reqobj)
     endp = getCDCEndPoint(ipport)
-    r = requests.post(endp, data=reqstr)
+    r = postRequests(endp, reqstr)
     return r
 
-def waitForStopDump(ipport, metadb, custer_name, dump_tables):
+def waitForStopDump(ipport, metadb, cluster_name, dump_tables, debug=False):
     while True:
-        r = cdcGetJobState(ipport, metadb, custer_name, dump_tables)
-        if not r.ok:
+        r = cdcGetJobState(ipport, metadb, cluster_name, dump_tables)
+        if r is None or not r.ok:
+            if debug:
+                print("bad return for get_job_state")
             time.sleep(5)
             continue
         repobj = r.json()
+        if debug:
+            print("get_job_state response:"+str(repobj))
         errcode = repobj['error_code']
         if not errcode == '0':
             time.sleep(5)
             continue
-        dumpstate = repobj['attachment'][0]['dump_state']
+        stateobj = json.loads(repobj['attachment'][0]['sync_state'])
+        dumpstate = stateobj['dump_state']
         if dumpstate == 'stop by manual':
             break
         time.sleep(5)
         continue
 
-def waitForGTIDPos(ipport, metadb, custer_name, dump_tables):
+def waitForGTIDPos(ipport, metadb, cluster_name, dump_tables, debug=False):
     while True:
-        r = cdcGetJobState(ipport, metadb, custer_name, dump_tables)
+        r = cdcGetJobState(ipport, metadb, cluster_name, dump_tables)
         if not r.ok:
+            if debug:
+                print("bad return code for get_job_state")
             time.sleep(5)
             continue
         repobj = r.json()
+        if debug:
+            print("get_job_state response:"+str(repobj))
         errcode = repobj['error_code']
         if not errcode == '0':
             time.sleep(5)
             continue
-        dumpstate = repobj['attachment'][0]['sync_state']['dispatch_state']
-        if dumpstate == 'stop by manual':
+        stateobj = json.loads(repobj['attachment'][0]['sync_state'])
+        state = stateobj['dispatch_state']
+        if state == 'stop by manual':
             break
         time.sleep(5)
         continue
 
-def cdcStartDispatchWrite(ipport, metadb, clsuter_name, dump_tables):
+def cdcStartDispatchWrite(ipport, metadb, cluster_name, dump_tables, debug=False):
     reqobj = {
         "version": "1.0",
         "job_id": "",
@@ -287,13 +318,17 @@ def cdcStartDispatchWrite(ipport, metadb, clsuter_name, dump_tables):
         }
     reqstr = json.dumps(reqobj)
     endp = getCDCEndPoint(ipport)
-    r = requests.post(endp, data=reqstr)
+    r = postRequests(endp, reqstr)
     if not r.ok:
+        if debug:
+            print("bad return code for start_dispatch_write")
         return False
     repobj = r.json()
+    if debug:
+        print("start_dispatch_write response:"+str(repobj))
     errcode = repobj['error_code']
     status = repobj['status']
-    if errorcode == '0' and status == 'Done':
+    if errcode == '0' and status == 'Done':
         return True
     else:
         return False
