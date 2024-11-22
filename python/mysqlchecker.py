@@ -20,7 +20,7 @@ def checkProcess(job_params, params1, params2, src, dest, debug=False):
     waitForStopDump(worker, job_params['metadbs'],
             job_params['job_name'], job_params['dump_tables'], debug)
     if debug:
-        time.sleep(30)
+        time.sleep(50)
     params = params1
     conn1 = getMySQLConn(params['host'], params['port'], params['user'],
             params['password'], params['db'])
@@ -46,9 +46,9 @@ def checkProcess(job_params, params1, params2, src, dest, debug=False):
             params['password'], params['db'])
     csr2 = conn2.cursor()
     if src == 'mysql':
-        csr2.execute('start transaction with consistent snapshot')
-    else:
         csr2.execute('start transaction with snapshot')
+    else:
+        csr2.execute('start transaction with consistent snapshot')
     ret = cdcStartDispatchWrite(worker, job_params['metadbs'],
             job_params['job_name'], job_params['dump_tables'],  debug)
     if debug:
