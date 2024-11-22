@@ -42,6 +42,7 @@ def checkProcess(job_params, params1, params2, src, dest, debug=False):
         print("set stop gtids pos at %s : %s" % (str(time.ctime()), str(ret)))
     waitForGTIDPos(worker, job_params['metadbs'],
             job_params['job_name'], job_params['dump_tables'], debug)
+    params = params2
     conn2 = getMySQLConn(params['host'], params['port'], params['user'],
             params['password'], params['db'])
     csr2 = conn2.cursor()
@@ -54,7 +55,6 @@ def checkProcess(job_params, params1, params2, src, dest, debug=False):
     if debug:
         print("start dispatch write at %s : %s" % (str(time.ctime()), str(ret)))
     tbs=getTableNamesCursor(csr1)
-    params = params2
     for tb in tbs:
         if tb == 'kunlun_cdc_dump_state':
             continue
