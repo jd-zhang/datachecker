@@ -1,6 +1,8 @@
 import requests
 from util import * 
 import re
+import inspect
+import sys
 
 def test1(url):
     r = requests.get(url)
@@ -21,7 +23,7 @@ def test2(url):
         "timestamp": str(getTime()),
         "user_name": "test"
             }
-    r = requests.post(url, data=json.dumps(reqobj))
+    r = postRequests(url, json.dumps(reqobj))
     print(r.text)
     repobj = r.json()
     print(repobj['attachment']['ipPort'])
@@ -38,9 +40,13 @@ def test2(url):
     print(r.ok)
 
 def test3():
-    urls="192.168.0.110:58005,192.168.0.111:58005,192.168.0.100:58005"
+    urls="192.168.0.136:18002"
+    #urls="192.168.0.136:18009"
     worker = getCDCPrimary(urls)
-    print("primary: " + worker)
+    if worker is None:
+        print("Error or primary not found")
+    else:
+        print("primary: " + worker)
 
 def test3b():
     urls="192.168.0.136:18002"
@@ -49,7 +55,13 @@ def test3b():
 
 def test4():
     conn = getMySQLConn("192.168.0.16", 3306, "cdcuser", "cdcpasswd", "cdcdb")
+    if conn is None:
+        print("can not connect to database")
+        return
     cols = getColNames(conn, "t1")
+    if cols is None:
+        print("can not get columns")
+        return
     colist =",".join(cols)
     print(",".join(cols))
     csr = conn.cursor()
@@ -64,15 +76,35 @@ def test4():
 
 def test5():
     conn = getMySQLConn("192.168.0.16", 3306, "cdcuser", "cdcpasswd", "cdcdb")
+    if conn is None:
+        print("can not connect to database")
+        return
     cols = getColNames(conn, "t1")
+    if cols is None:
+        print("can not get columns")
+        return
     colist =",".join(cols)
-    dumpTableToFile(conn, "t1", colist, "resultf")
+    ret = dumpTableToFile(conn, "t1", colist, "resultf")
+    if ret:
+        print("dump ok")
+    else:
+        print("dump fail")
     conn.close()
 
 def test6():
     conn1 = getMySQLConn("192.168.0.16", 3306, "cdcuser", "cdcpasswd", "cdcdb")
+    if conn1 is None:
+        print("fail to connect database 1")
+        return
     conn2 = getMySQLConn("192.168.0.110", 47002, "abc", "abc", "cdcdb")
-    compareTable(conn1, conn2, "t1")
+    if conn2 is None:
+        print("fail to connect database 1")
+        return
+    ret = compareTable(conn1, conn2, "t1")
+    if ret:
+        print("compare done")
+    else:
+        print("fail to compare")
     conn1.close()
     conn2.close()
 
@@ -131,19 +163,29 @@ def test9(jobname, maddr, dumptables, cdcaddr):
     conn1.close()
     conn2.close()
 
+def test10():
+    print(__name__)
+    current_frame = inspect.currentframe()
+    print(inspect.getouterframes(current_frame)[1][3])
+    print(inspect.getouterframes(inspect.currentframe())[1][3])
+    print(sys._getframe().f_code.co_name)
+
+
 if __name__ == '__main__':
     #test2("http://192.168.0.110:58005/kunlun_cdc")
+    #test2("http://192.168.0.136:18002/kunlun_cdc")
     #test3()
     #test3b()
     #test4()
-    #test5()
+    test5()
     #test6()
     #test7()
-    test8()
+    #test8()
     jobname="mysql"
     maddr="192.168.0.16:3306"
     dumptables="cdcdb.*"
     cdcaddr="192.168.0.136:18002"
     #test9(jobname, maddr, dumptables, cdcaddr)
+    #test10()
     
 

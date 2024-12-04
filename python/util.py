@@ -29,32 +29,41 @@ def getString(val):
     else:
         return val
 
+# return None on database error
 def getMySQLConn(host, port, user, password, dbname):
     mysql_conn_params = get_mysql_conn_params(host, port, user, password, dbname)
     conn = None
     try:
         conn = mysql.connector.connect(**mysql_conn_params)
-    except mysql.connector.errors.InterfaceError as err:
+    except mysql.connector.errors.Error as err:
+        # TODO: print/show the error
         pass
     return conn
 
 # here do not close cursor
+# return None on database error
 def getColNamesCursor(csr1, table_name):
     try:
         csr1.execute("select * from %s limit 1" % table_name) 
         csr1.fetchall()
         cols = csr1.column_names
         return cols
-    except mysql.connector.errors.InterfaceError as err:
-        return []
+    except mysql.connector.errors.Error as err:
+        # TODO: print/show the error
+        return None
 
 def getColNames(conn1, table_name):
-    csr1 = conn1.cursor()
-    ret = getColNamesCursor(csr1, table_name)
-    csr1.close()
-    return ret
+    try:
+        csr1 = conn1.cursor()
+        ret = getColNamesCursor(csr1, table_name)
+        csr1.close()
+        return ret
+    except mysql.connector.errors.Error as err:
+        # TODO: print/show the error
+        return None
 
 # do not close cursor here.
+# return None on database Error.
 def getTableNamesCursor(csr1):
     try:
         csr1.execute("show tables")
@@ -64,68 +73,131 @@ def getTableNamesCursor(csr1):
             val = getString(row[0])
             names.append(val)
         return names
-    except mysql.connector.errors.InterfaceError as err:
-        return []
+    except mysql.connector.errors.Error as err:
+        return None
 
+# return None on database error.
 def getTableNames(conn1):
-    csr1 = conn1.cursor()
-    ret = getTableNamesCursor(csr1)
-    csr1.close()
-    return ret
+    try:
+        csr1 = conn1.cursor()
+        ret = getTableNamesCursor(csr1)
+        csr1.close()
+        return ret
+    except mysql.connector.errors.Error as err:
+        # TODO: print/show the error
+        return None
 
 # Here we just use cursor, but not close it.
+# Return True if dump to file, False if fail or database error.
 def dumpTableToFileCursor(csr, table_name, colist, outfile):
-    outf = open(outfile, 'w')
     try:
+        outf = open(outfile, 'w')
         csr.execute("select %s from %s order by %s" % (colist, table_name, colist))
         rows = csr.fetchall()
         for row in rows:
             print('[%s]->%s' % (colist, row), file=outf)
-    except mysql.connector.errors.InterfaceError as err:
+        outf.close()
+        return True
+    except mysql.connector.errors.Error as err:
+        # TODO: print/show the error
         pass
-    outf.close()
+    except OSError as oserr:
+        # TODO: print/show the error
+        pass
+    return False
 
+# Return true if dump to file, False if fail or database error.
 def dumpTableToFile(conn, table_name, colist, outfile):
-    csr = conn.cursor()
-    dumpTableToFileCursor(csr, table_name, colist, outfile)
-    csr.close()
+    try:
+        csr = conn.cursor()
+        ret = dumpTableToFileCursor(csr, table_name, colist, outfile)
+        csr.close()
+        return ret
+    except mysql.connector.errors.Error as err:
+        # TODO: print/show the error
+        pass
+    return False
 
 # here we just use cursors, but not close them.
-def compareTableCursor(csr1, csr2, table_name, colist):
-    try:
-        fname1 = "__records1"
-        fname2 = "__records2"
-        dumpTableToFileCursor(csr1, table_name, colist, fname1)
-        dumpTableToFileCursor(csr2, table_name, colist, fname2)
+# Return True if compared, and False if there is error during dumping
+def compareTableCursorUsingDiff(csr1, csr2, table_name, colist):
+    fname1 = "__records1"
+    fname2 = "__records2"
+    ret1 = dumpTableToFileCursor(csr1, table_name, colist, fname1)
+    ret2 = dumpTableToFileCursor(csr2, table_name, colist, fname2)
+    if ret1 and ret2:
         ret = os.system("diff %s %s" % (fname1, fname2))
         if ret == 0:
             print("records are same!")
-    except mysql.connector.errors.InterfaceError as err:
-        pass
+        return True
+    return False
 
+# Return True if compare successfully, and False if not compared.
+def compareTableCursor(csr1, csr2, table_name, colist):
+    try:
+        csr1.execute("select %s from %s order by %s" % (colist, table_name, colist))
+        csr2.execute("select %s from %s order by %s" % (colist, table_name, colist))
+        while True:
+            rec1 = csr1.fetchone()
+            rec2 = csr2.fetchone()
+            if rec1 is None and rec2 is None:
+                return True
+            elif rec1 is None and rec2 is not None:
+                print("target has record %s, but source does not have it !" % str(rec2))
+                return True
+            elif rec1 is not None and rec2 is None:
+                print("source has record %s, but target does not have it !" % str(rec1))
+                return True
+            elif rec1 != rec2:
+                print("the record in source is %s, but the record in target is %s" % (str(rec1), str(rec2)))
+                return True
+    except mysql.connector.errors.Error as err:
+        # TODO: print/show the error
+        # print(str(err))
+        pass
+    return False
+
+# return True if compare successfully, and False if error.
 def compareTable(conn1, conn2, table_name):
-    cols = getColNames(conn1, table_name)
-    colist = ",".join(cols)
-    csr1 = conn1.cursor()
-    csr2 = conn1.cursor()
-    compareTableCursor(csr1, csr2, table_name, colist)
-    csr1.close()
-    csr2.close()
+    try:
+        cols = getColNames(conn1, table_name)
+        if cols is None:
+            return False
+        colist = ",".join(cols)
+        csr1 = conn1.cursor()
+        csr2 = conn1.cursor()
+        ret = compareTableCursor(csr1, csr2, table_name, colist)
+        csr1.close()
+        csr2.close()
+        return ret
+    except mysql.connector.errors.Error as err:
+        # TODO: print/show the error
+        # print(str(err))
+        pass
+    return False
 
 def getCDCEndPoint(ipport):
     return "http://"+ipport+"/kunlun_cdc"
 
-def postRequests(url, reqdata, maxtry=10):
+# return the response object if success, and None if fail
+def postRequests(url, reqdata, debug=False, maxtry=10):
+    # TODO: Add handle for debug
     i = 0
     while i < maxtry:
         try:
             r = requests.post(url, data=reqdata)
-            return r
+            if r.ok:
+                if debug:
+                    print('debug info: ' + r.text)
+                return r
         except requests.exceptions.RequestException as ex:
-            time.sleep(10)
+            # TODO: print/show the error
+            pass
+        time.sleep(10)
         i += 1
-    raise RuntimeError("fail to send request to %s" % url)
+    return None
 
+# return the ip:port if success, and return None if fail or not found primary.
 def getCDCPrimary(urls, debug=False):
     urllist=urls.split(",")
     reqobj = {
@@ -138,8 +210,8 @@ def getCDCPrimary(urls, debug=False):
     reqstr = json.dumps(reqobj)
     for u in urllist:
         u = getCDCEndPoint(u)
-        r = postRequests(u, reqstr)
-        if not r.ok:
+        r = postRequests(u, reqstr, debug)
+        if r is None:
             continue
         repobj = r.json()
         if debug:
@@ -150,6 +222,7 @@ def getCDCPrimary(urls, debug=False):
 
 # THe cursor should be just created
 # it returns a gtid, and start transaction with consistent snapshot in cursor
+# If there is database error, return None
 def getMySQLGTID(cur):
     try:
         cur.execute('flush table with read lock')
@@ -157,14 +230,18 @@ def getMySQLGTID(cur):
         cur.execute('select @@gtid_executed')
         row = cur.fetchall()[0]
         gtid = getString(row[0])
-        cur.execute('unlock tables')
         cur.execute('start transaction with consistent snapshot')
+        cur.execute('unlock tables')
         return gtid
-    except mysql.connector.errors.InterfaceError as err:
-        print(str(err))
-        raise
+    except mysql.connector.errors.Error as err:
+        # TODO: print/show the error
+        # print(str(err))
+        pass
     return None
 
+# THe cursor should be just created
+# it returns a gtid, and start transaction with consistent snapshot in cursor
+# If there is database error, return None
 def getKlustronGTIDs(cur):
     try:
         cur.execute('start transaction with snapshot')
@@ -175,11 +252,83 @@ def getKlustronGTIDs(cur):
         for row in rows:
             gtids.append([str(row[2]), getString(row[1])])
         return gtids
-    except mysql.connector.errors.InterfaceError as err:
-        print(str(err))
-        raise
+    except mysql.connector.errors.Error as err:
+        # TODO: print/show the error
+        # print(str(err))
+        pass
     return None
 
+# Return the state object if success, and None if error.
+def cdcGetJobState(ipport, metadb, cluster_name, dump_tables, debug=False):
+    reqobj = {
+        "version": "1.0",
+        "job_id": "",
+        "job_type": "get_job_state",
+        "timestamp": str(getTime()),
+        "user_name": "test",
+        "paras": {
+            "meta_db": metadb,
+            "cluster_name": cluster_name,
+            "dump_tables": dump_tables
+            }
+        }
+    reqstr = json.dumps(reqobj)
+    endp = getCDCEndPoint(ipport)
+    r = postRequests(endp, reqstr, debug)
+    if r is None:
+        return None
+    repobj = r.json()
+    if debug:
+        print("get_job_state response:"+str(repobj))
+    stateobj = json.loads(repobj['attachment'][0]['sync_state'])
+    return {
+        "error_code": repobj['error_code'],
+        "error_info": repobj['error_info'],
+        "status": repobj['status'],
+        "stateobj": stateobj
+            }
+
+# wait until the dump_state is 'stop by manual'
+def waitForStopDump(ipport, metadb, cluster_name, dump_tables, debug=False):
+    while True:
+        r = cdcGetJobState(ipport, metadb, cluster_name, dump_tables, debug)
+        if r is None:
+            if debug:
+                print("bad return for get_job_state")
+            time.sleep(5)
+            continue
+        errcode = r['error_code']
+        if not errcode == '0':
+            time.sleep(5)
+            continue
+        stateobj = r['stateobj']
+        dumpstate = stateobj['dump_state']
+        if dumpstate == 'stop by manual':
+            break
+        time.sleep(5)
+        continue
+
+# wait until the dispatch_state is 'stop by manual'
+def waitForGTIDPos(ipport, metadb, cluster_name, dump_tables, debug=False):
+    while True:
+        r = cdcGetJobState(ipport, metadb, cluster_name, dump_tables, debug)
+        if r is None:
+            if debug:
+                print("bad return code for get_job_state")
+            time.sleep(5)
+            continue
+        errcode = r['error_code']
+        if not errcode == '0':
+            time.sleep(5)
+            continue
+        stateobj = r['stateobj']
+        state = stateobj['dispatch_state']
+        if state == 'stop by manual':
+            break
+        time.sleep(5)
+        continue
+
+# Return true if the requests sent successfully, and return ok. False otherwise.
 def cdcStopDumpJob(ipport, metadb, cluster_name, dump_tables, debug=False):
     reqobj = {
         "version": "1.0",
@@ -195,10 +344,10 @@ def cdcStopDumpJob(ipport, metadb, cluster_name, dump_tables, debug=False):
         }
     reqstr = json.dumps(reqobj)
     endp = getCDCEndPoint(ipport)
-    r = postRequests(endp, reqstr)
-    if not r.ok:
+    r = postRequests(endp, reqstr, debug)
+    if r is None:
         if debug:
-            print("bad return code for stop_dump_job")
+            print("bad return for stop_dump_job")
         return False
     repobj = r.json()
     if debug:
@@ -210,6 +359,7 @@ def cdcStopDumpJob(ipport, metadb, cluster_name, dump_tables, debug=False):
     else:
         return False
 
+# Return true if the requests sent successfully, and return ok. False otherwise.
 def cdcStopGtidsPos(ipport, metadb, cluster_name, dump_tables, gtidspos, debug=False):
     reqobj = {
         "version": "1.0",
@@ -226,8 +376,8 @@ def cdcStopGtidsPos(ipport, metadb, cluster_name, dump_tables, gtidspos, debug=F
         }
     reqstr = json.dumps(reqobj)
     endp = getCDCEndPoint(ipport)
-    r = postRequests(endp, reqstr)
-    if not r.ok:
+    r = postRequests(endp, reqstr, debug)
+    if r is None:
         if debug:
             print("bad return code for stop_gtids_pos")
         return False
@@ -241,68 +391,7 @@ def cdcStopGtidsPos(ipport, metadb, cluster_name, dump_tables, gtidspos, debug=F
     else:
         return False
 
-def cdcGetJobState(ipport, metadb, cluster_name, dump_tables):
-    reqobj = {
-        "version": "1.0",
-        "job_id": "",
-        "job_type": "get_job_state",
-        "timestamp": str(getTime()),
-        "user_name": "test",
-        "paras": {
-            "meta_db": metadb,
-            "cluster_name": cluster_name,
-            "dump_tables": dump_tables
-            }
-        }
-    reqstr = json.dumps(reqobj)
-    endp = getCDCEndPoint(ipport)
-    r = postRequests(endp, reqstr)
-    return r
-
-def waitForStopDump(ipport, metadb, cluster_name, dump_tables, debug=False):
-    while True:
-        r = cdcGetJobState(ipport, metadb, cluster_name, dump_tables)
-        if r is None or not r.ok:
-            if debug:
-                print("bad return for get_job_state")
-            time.sleep(5)
-            continue
-        repobj = r.json()
-        if debug:
-            print("get_job_state response:"+str(repobj))
-        errcode = repobj['error_code']
-        if not errcode == '0':
-            time.sleep(5)
-            continue
-        stateobj = json.loads(repobj['attachment'][0]['sync_state'])
-        dumpstate = stateobj['dump_state']
-        if dumpstate == 'stop by manual':
-            break
-        time.sleep(5)
-        continue
-
-def waitForGTIDPos(ipport, metadb, cluster_name, dump_tables, debug=False):
-    while True:
-        r = cdcGetJobState(ipport, metadb, cluster_name, dump_tables)
-        if not r.ok:
-            if debug:
-                print("bad return code for get_job_state")
-            time.sleep(5)
-            continue
-        repobj = r.json()
-        if debug:
-            print("get_job_state response:"+str(repobj))
-        errcode = repobj['error_code']
-        if not errcode == '0':
-            time.sleep(5)
-            continue
-        stateobj = json.loads(repobj['attachment'][0]['sync_state'])
-        state = stateobj['dispatch_state']
-        if state == 'stop by manual':
-            break
-        time.sleep(5)
-        continue
-
+# Return true if the requests sent successfully, and return ok. False otherwise.
 def cdcStartDispatchWrite(ipport, metadb, cluster_name, dump_tables, debug=False):
     reqobj = {
         "version": "1.0",
@@ -318,8 +407,8 @@ def cdcStartDispatchWrite(ipport, metadb, cluster_name, dump_tables, debug=False
         }
     reqstr = json.dumps(reqobj)
     endp = getCDCEndPoint(ipport)
-    r = postRequests(endp, reqstr)
-    if not r.ok:
+    r = postRequests(endp, reqstr, debug)
+    if r is None:
         if debug:
             print("bad return code for start_dispatch_write")
         return False
