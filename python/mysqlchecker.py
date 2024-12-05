@@ -117,7 +117,7 @@ def checkProcess(job_params, srcparams, destparams, src, dest, debug=False):
     for tb in tbs:
         if tb == 'kunlun_cdc_dump_state':
             continue
-        reobj = re.match(job_params['dump_tables'], '%s.%s' % (mysql_params['db'], tb))
+        reobj = re.match(job_params['dump_tables'], '%s.%s' % (srcparams['db'], tb))
         if reobj is not None:
             print('checking table %s' % tb)
             cols = getColNamesCursor(csr1,  tb)
