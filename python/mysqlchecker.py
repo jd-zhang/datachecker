@@ -17,8 +17,8 @@ def checkProcess(job_params, srcparams, destparams, src, dest, debug=False):
     if debug:
         print("from %s to %s" % (src, dest))
         print("job_params:\n%s" % str(job_params))
-        print("mysql_params:\n%s" % str(mysql_params))
-        print("klustron_params:\n%s" % str(klustron_params))
+        print("src: %s, params:\n%s" % (src, str(srcparams)))
+        print("dest: %s, params:\n%s" % (dest, str(destparams)))
     dump_stop_str = 'stop by manual'
     dispatch_stop_str = 'stop by manual'
     worker = getCDCPrimary(job_params['cdc'], debug)
