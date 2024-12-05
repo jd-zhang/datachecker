@@ -121,8 +121,8 @@ def checkProcess(job_params, params1, params2, src, dest, debug=False):
                 print('can not get column list')
                 return False
             colist=",".join(cols)
-            #compareTableCursor(csr1, csr2, tb, colist)
-            ret = compareTableCursorUsingDiff(csr1, csr2, tb, colist)
+            ret = compareTableCursor(csr1, csr2, tb, colist)
+            #ret = compareTableCursorUsingDiff(csr1, csr2, tb, colist)
             if ret:
                 print('finish checking table %s' % tb)
             else:

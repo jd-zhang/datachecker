@@ -141,6 +141,7 @@ def compareTableCursor(csr1, csr2, table_name, colist):
             rec1 = csr1.fetchone()
             rec2 = csr2.fetchone()
             if rec1 is None and rec2 is None:
+                print("records are same!")
                 return True
             elif rec1 is None and rec2 is not None:
                 print("target has record %s, but source does not have it !" % str(rec2))
