@@ -13,7 +13,7 @@ from util import *
 # if dump_state is running and dispatch state is 'stop by manual', first startDispatchWrite, then sleep, and then start from stop_dump_job.
 # the case of dump_state=='stop by manual' and dispatch_sate=='stop by manual' does not exist?
 
-def checkProcess(job_params, params1, params2, src, dest, debug=False):
+def checkProcess(job_params, srcparams, destparams, src, dest, debug=False):
     if debug:
         print("from %s to %s" % (src, dest))
         print("job_params:\n%s" % str(job_params))
@@ -59,20 +59,20 @@ def checkProcess(job_params, params1, params2, src, dest, debug=False):
             i+=1
             print(i, end=' ', flush=True)
         print("")
-    params = params1
+    params = srcparams
     conn1 = getMySQLConn(params['host'], params['port'], params['user'],
             params['password'], params['db'])
     if conn1 is None:
         print('can not connect to source database')
         return False
     csr1 = conn1.cursor()
-    if src == 'mysql':
+    if src == 'mysql' or src == 'proxysql':
         gtid = getMySQLGTID(csr1)
         if gtid is None:
             print('can not get source gtid')
             return False
         gtidpos = "-1@%s" % gtid
-    else:
+    elif src == 'klustron':
         gtids = getKlustronGTIDs(csr1)
         if gtids is None:
             print('can not get source gtids')
@@ -81,6 +81,8 @@ def checkProcess(job_params, params1, params2, src, dest, debug=False):
         for idp in gtids:
             strs.append("@".join(idp))
         gtidpos = ";".join(strs)
+    else:
+        pass
     if debug:
         print("gtidpos:"+gtidpos)
     ret = cdcStopGtidsPos(worker, job_params['metadbs'],
@@ -89,19 +91,21 @@ def checkProcess(job_params, params1, params2, src, dest, debug=False):
         print("set stop gtids pos at %s : %s" % (str(time.ctime()), str(ret)))
     waitForGTIDPos(worker, job_params['metadbs'],
             job_params['job_name'], job_params['dump_tables'], debug)
-    params = params2
+    params = destparams
     conn2 = getMySQLConn(params['host'], params['port'], params['user'],
             params['password'], params['db'])
     if conn2 is None:
         print('can not connect to dest database')
         return False
     csr2 = conn2.cursor()
-    if src == 'mysql':
+    if dest == 'klustron':
         csr2.execute("set transaction_isolation='repeatable read'")
         csr2.execute('start transaction with snapshot')
-    else:
+    elif dest == 'mysql' or dest == 'proxysql':
         csr2.execute("set transaction_isolation='REPEATABLE-READ'")
         csr2.execute('start transaction with consistent snapshot')
+    else:
+        pass
     ret = cdcStartDispatchWrite(worker, job_params['metadbs'],
             job_params['job_name'], job_params['dump_tables'],  debug)
     if debug:
@@ -142,16 +146,16 @@ if __name__ == '__main__':
     #parser.add_argument('--metadbs', type=str, help="meta addresses", required=True)
     #parser.add_argument('--job_name', type=str, help="job name", required=True)
     #parser.add_argument('--dump_tables', type=str, help="tables to dump", required=True)
-    parser.add_argument('--mysql_host', type=str, help="mysql host/ip", default="192.168.0.16")
-    parser.add_argument('--mysql_port', type=int, help="mysql port", default=3306)
-    parser.add_argument('--mysql_user', type=str, help="mysql user", default="cdcuser")
-    parser.add_argument('--mysql_pass', type=str, help="mysql password", default="cdcpasswd")
-    parser.add_argument('--mysql_db', type=str, help="mysql database name", default="cdcdb")
-    parser.add_argument('--klustron_host', type=str, help="klustron computing node host/ip", default="192.168.0.110")
-    parser.add_argument('--klustron_port', type=int, help="klustron computing node port(MySQL protocol)", default=47002)
-    parser.add_argument('--klustron_user', type=str, help="klustron computing node user", default="abc")
-    parser.add_argument('--klustron_pass', type=str, help="klustron computing node password", default="abc")
-    parser.add_argument('--klustron_db', type=str, help="klustron database name", default="cdcdb")
+    parser.add_argument('--src_host', type=str, help="source host/ip", default="192.168.0.16")
+    parser.add_argument('--src_port', type=int, help="source port", default=3306)
+    parser.add_argument('--src_user', type=str, help="source user", default="cdcuser")
+    parser.add_argument('--src_pass', type=str, help="source password", default="cdcpasswd")
+    parser.add_argument('--src_db', type=str, help="source database name", default="cdcdb")
+    parser.add_argument('--dest_host', type=str, help="destination host/ip", default="192.168.0.110")
+    parser.add_argument('--dest_port', type=int, help="destination port(MySQL protocol)", default=47002)
+    parser.add_argument('--dest_user', type=str, help="destination user", default="abc")
+    parser.add_argument('--dest_pass', type=str, help="destination password", default="abc")
+    parser.add_argument('--dest_db', type=str, help="klustron database name", default="cdcdb")
     parser.add_argument('--src', type=str, help="source", default="mysql")
     parser.add_argument('--dest', type=str, help="destination", default="klustron")
     parser.add_argument('--debug', help="whether to turn on debug", default=False, action='store_true')
@@ -162,24 +166,18 @@ if __name__ == '__main__':
             "job_name": args.job_name,
             "dump_tables": args.dump_tables
             }
-    mysql_params = {
-            "host": args.mysql_host,
-            "port": args.mysql_port,
-            "user": args.mysql_user,
-            "password": args.mysql_pass,
-            "db": args.mysql_db
+    src_params = {
+            "host": args.src_host,
+            "port": args.src_port,
+            "user": args.src_user,
+            "password": args.src_pass,
+            "db": args.src_db
             }
-    klustron_params = {
-            "host": args.klustron_host,
-            "port": args.klustron_port,
-            "user": args.klustron_user,
-            "password": args.klustron_pass,
-            "db": args.klustron_db
+    dest_params = {
+            "host": args.dest_host,
+            "port": args.dest_port,
+            "user": args.dest_user,
+            "password": args.dest_pass,
+            "db": args.dest_db
             }
-    if args.src == "mysql" and args.dest == "klustron":
-        checkProcess(job_params, mysql_params, klustron_params, args.src, args.dest, args.debug)
-    elif args.src == 'klustron' and args.dest == 'mysql':
-        checkProcess(job_params, klustron_params, mysql_params, args.src, args.dest, args.debug)
-    else:
-        print("bad direction from %s to %s" % (args.src, args.dest))
-        sys.exit(1)
+    checkProcess(job_params, src_params, dest_params, args.src, args.dest, args.debug)
