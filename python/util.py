@@ -422,3 +422,35 @@ def cdcStartDispatchWrite(ipport, metadb, cluster_name, dump_tables, debug=False
         return True
     else:
         return False
+
+# the following are not used directly by util, but useful for debugging
+# Return true if the requests sent successfully, and return ok. False otherwise.
+def cdcDelDumpTable(ipport, metadb, cluster_name, dump_tables, debug=False):
+    reqobj = {
+        "version": "1.0",
+        "job_id": "",
+        "job_type": "del_dump_table",
+        "timestamp": str(getTime()),
+        "user_name": "test",
+        "paras": {
+            "meta_db": metadb,
+            "cluster_name": cluster_name,
+            "dump_tables": dump_tables
+            }
+        }
+    reqstr = json.dumps(reqobj)
+    endp = getCDCEndPoint(ipport)
+    r = postRequests(endp, reqstr, debug)
+    if r is None:
+        if debug:
+            print("bad return for del_dump_table")
+        return False
+    repobj = r.json()
+    if debug:
+        print("del_dump_table response:"+str(repobj))
+    errcode = repobj['error_code']
+    status = repobj['status']
+    if errcode == '0' and status == 'Done':
+        return True
+    else:
+        return False
