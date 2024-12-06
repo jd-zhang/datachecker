@@ -145,12 +145,16 @@ def compareTableCursor(csr1, csr2, table_name, colist):
                 return True
             elif rec1 is None and rec2 is not None:
                 print("target has record %s, but source does not have it !" % str(rec2))
+                csr2.fetchall()
                 return True
             elif rec1 is not None and rec2 is None:
                 print("source has record %s, but target does not have it !" % str(rec1))
+                csr1.fetchall()
                 return True
             elif rec1 != rec2:
                 print("the record in source is %s, but the record in target is %s" % (str(rec1), str(rec2)))
+                csr1.fetchall()
+                csr2.fetchall()
                 return True
     except mysql.connector.errors.Error as err:
         # TODO: print/show the error
