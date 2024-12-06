@@ -41,6 +41,7 @@ def checkProcess(job_params, srcparams, destparams, src, dest, debug=False):
         time.sleep(20)
     # stop dump if it is running
     if dump_st0 != dump_stop_str:
+        print("stop dump job")
         ret = cdcStopDumpJob(worker, job_params['metadbs'],
             job_params['job_name'], job_params['dump_tables'], debug)
         if debug:
@@ -48,6 +49,7 @@ def checkProcess(job_params, srcparams, destparams, src, dest, debug=False):
     # always stop 20 for seconds, during debug mode.
     if debug:
         time.sleep(20)
+    print("wait for dump job to stop ...")
     waitForStopDump(worker, job_params['metadbs'],
             job_params['job_name'], job_params['dump_tables'], debug)
     if debug:
@@ -85,10 +87,12 @@ def checkProcess(job_params, srcparams, destparams, src, dest, debug=False):
         pass
     if debug:
         print("gtidpos:"+gtidpos)
+    print("stop gtids pos")
     ret = cdcStopGtidsPos(worker, job_params['metadbs'],
             job_params['job_name'], job_params['dump_tables'],  gtidpos, debug)
     if debug:
         print("set stop gtids pos at %s : %s" % (str(time.ctime()), str(ret)))
+    print("wait for dispatch write job to stop ...")
     waitForGTIDPos(worker, job_params['metadbs'],
             job_params['job_name'], job_params['dump_tables'], debug)
     params = destparams
@@ -106,6 +110,7 @@ def checkProcess(job_params, srcparams, destparams, src, dest, debug=False):
         csr2.execute('start transaction with consistent snapshot')
     else:
         pass
+    print("start dispatch write job")
     ret = cdcStartDispatchWrite(worker, job_params['metadbs'],
             job_params['job_name'], job_params['dump_tables'],  debug)
     if debug:
@@ -156,8 +161,8 @@ if __name__ == '__main__':
     parser.add_argument('--dest_user', type=str, help="destination user", default="abc")
     parser.add_argument('--dest_pass', type=str, help="destination password", default="abc")
     parser.add_argument('--dest_db', type=str, help="klustron database name", default="cdcdb")
-    parser.add_argument('--src', type=str, help="source", default="mysql")
-    parser.add_argument('--dest', type=str, help="destination", default="klustron")
+    parser.add_argument('--src', type=str, help="source", required=True)
+    parser.add_argument('--dest', type=str, help="destination", required=True)
     parser.add_argument('--debug', help="whether to turn on debug", default=False, action='store_true')
     args = parser.parse_args()
     job_params = {
