@@ -49,6 +49,8 @@ def checkProcess(job_params, srcparams, destparams, src, dest, debug=False):
     # always stop 20 for seconds, during debug mode.
     if debug:
         time.sleep(20)
+    else:
+        time.sleep(5)
     print("wait for dump job to stop ...")
     waitForStopDump(worker, job_params['metadbs'],
             job_params['job_name'], job_params['dump_tables'], debug)
@@ -61,6 +63,8 @@ def checkProcess(job_params, srcparams, destparams, src, dest, debug=False):
             i+=1
             print(i, end=' ', flush=True)
         print("")
+    else:
+        time.sleep(10)
     params = srcparams
     conn1 = getMySQLConn(params['host'], params['port'], params['user'],
             params['password'], params['db'])
