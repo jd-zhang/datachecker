@@ -13,7 +13,7 @@ from util import *
 # if dump_state is running and dispatch state is 'stop by manual', first startDispatchWrite, then sleep, and then start from stop_dump_job.
 # the case of dump_state=='stop by manual' and dispatch_sate=='stop by manual' does not exist?
 
-def checkProcess(job_params, srcparams, destparams, src, dest, debug=False):
+def checkProcess(job_params, srcparams, destparams, src, dest, debug=False, skipcdc=False):
     if debug:
         print("from %s to %s" % (src, dest))
         print("job_params:\n%s" % str(job_params))
@@ -145,6 +145,52 @@ def checkProcess(job_params, srcparams, destparams, src, dest, debug=False):
     conn2.close()
     conn1.close()
 
+def checkProcessNoCDC(job_params, srcparams, destparams, src, dest, debug=False):
+    if debug:
+        print("from %s to %s" % (src, dest))
+        print("job_params:\n%s" % str(job_params))
+        print("src: %s, params:\n%s" % (src, str(srcparams)))
+        print("dest: %s, params:\n%s" % (dest, str(destparams)))
+    params = srcparams
+    conn1 = getMySQLConn(params['host'], params['port'], params['user'],
+            params['password'], params['db'])
+    if conn1 is None:
+        print('can not connect to source database')
+        return False
+    csr1 = conn1.cursor()
+    params = destparams
+    conn2 = getMySQLConn(params['host'], params['port'], params['user'],
+            params['password'], params['db'])
+    if conn2 is None:
+        print('can not connect to dest database')
+        return False
+    csr2 = conn2.cursor()
+    tbs=getTableNamesCursor(csr1)
+    if tbs is None:
+        print('can not get table list')
+        return False
+    for tb in tbs:
+        if tb == 'kunlun_cdc_dump_state':
+            continue
+        reobj = re.match(job_params['dump_tables'], '%s.%s' % (srcparams['db'], tb))
+        if reobj is not None:
+            print('checking table %s' % tb)
+            cols = getColNamesCursor(csr1,  tb)
+            if cols is None:
+                print('can not get column list')
+                return False
+            colist=",".join(cols)
+            ret = compareTableCursor(csr1, csr2, tb, colist)
+            #ret = compareTableCursorUsingDiff(csr1, csr2, tb, colist)
+            if ret:
+                print('finish checking table %s' % tb)
+            else:
+                print('fail to check table %s' % tb)
+    csr2.close()
+    csr1.close()
+    conn2.close()
+    conn1.close()
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description='Specify the arguments.')
     parser.add_argument('--cdc', type=str, help="cdc addresses", default="192.168.0.136:18002")
@@ -165,8 +211,9 @@ if __name__ == '__main__':
     parser.add_argument('--dest_user', type=str, help="destination user", default="abc")
     parser.add_argument('--dest_pass', type=str, help="destination password", default="abc")
     parser.add_argument('--dest_db', type=str, help="klustron database name", default="cdcdb")
-    parser.add_argument('--src', type=str, help="source", required=True)
-    parser.add_argument('--dest', type=str, help="destination", required=True)
+    parser.add_argument('--src', type=str, help="source", required=True, choices=["mysql", "proxysql", "klustron"])
+    parser.add_argument('--dest', type=str, help="destination", required=True, choices=["mysql", "proxysql", "klustron"])
+    parser.add_argument('--skipcdc', help="whether to skip cdc", default=False, action='store_true')
     parser.add_argument('--debug', help="whether to turn on debug", default=False, action='store_true')
     args = parser.parse_args()
     job_params = {
@@ -189,4 +236,8 @@ if __name__ == '__main__':
             "password": args.dest_pass,
             "db": args.dest_db
             }
-    checkProcess(job_params, src_params, dest_params, args.src, args.dest, args.debug)
+    if args.skipcdc:
+        checkProcessNoCDC(job_params, src_params, dest_params, args.src, args.dest, args.debug)
+    else:
+        checkProcess(job_params, src_params, dest_params, args.src, args.dest, args.debug)
+
