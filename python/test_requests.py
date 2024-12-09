@@ -170,6 +170,18 @@ def test10():
     print(inspect.getouterframes(inspect.currentframe())[1][3])
     print(sys._getframe().f_code.co_name)
 
+def test11():
+    conn1 = getMySQLConn("192.168.0.16", 3306, "cdcuser", "cdcpasswd", "testdb")
+    csr1 = conn1.cursor()
+    for idx in range(1,10):
+        tbname = "t%d" % idx
+        print("check %s" % tbname)
+        pris = getMySQLPrimaryKeysCursor(csr1, tbname)
+        print("primary keys: %s" % (",".join(pris)))
+        uniqs = getMySQLUniqueKeysCursor(csr1, tbname)
+        print("unique keys: %s" % (",".join(uniqs)))
+    csr1.close()
+    conn1.close()
 
 if __name__ == '__main__':
     #test2("http://192.168.0.110:58005/kunlun_cdc")
@@ -177,7 +189,7 @@ if __name__ == '__main__':
     #test3()
     #test3b()
     #test4()
-    test5()
+    #test5()
     #test6()
     #test7()
     #test8()
@@ -187,5 +199,6 @@ if __name__ == '__main__':
     cdcaddr="192.168.0.136:18002"
     #test9(jobname, maddr, dumptables, cdcaddr)
     #test10()
+    test11()
     
 

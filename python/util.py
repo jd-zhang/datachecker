@@ -52,6 +52,36 @@ def getColNamesCursor(csr1, table_name):
         # TODO: print/show the error
         return None
 
+# return None on database error
+# return [] if there is/are no primary key(s)
+# otherwise, return list of primary key columns
+def getMySQLPrimaryKeysCursor(csr1, table_name):
+    try:
+        csr1.execute("show keys from %s where key_name='PRIMARY'" % table_name) 
+        rows = csr1.fetchall()
+        cols = []
+        for row in rows:
+            cols.append(row[4])
+        return cols
+    except mysql.connector.errors.Error as err:
+        # TODO: print/show the error
+        return None
+
+# return None on database error
+# return [] if there is/are no unique key(s)
+# otherwise, return list of unique key columns
+def getMySQLUniqueKeysCursor(csr1, table_name):
+    try:
+        csr1.execute("show keys from %s where non_unique=0" % table_name) 
+        rows = csr1.fetchall()
+        cols = []
+        for row in rows:
+            cols.append(row[4])
+        return cols
+    except mysql.connector.errors.Error as err:
+        # TODO: print/show the error
+        return None
+
 def getColNames(conn1, table_name):
     try:
         csr1 = conn1.cursor()
@@ -89,10 +119,15 @@ def getTableNames(conn1):
 
 # Here we just use cursor, but not close it.
 # Return True if dump to file, False if fail or database error.
-def dumpTableToFileCursor(csr, table_name, colist, outfile):
+def dumpTableToFileCursor(csr, table_name, colist, outfile, debug=False, orderby=None):
     try:
         outf = open(outfile, 'w')
-        csr.execute("select %s from %s order by %s" % (colist, table_name, colist))
+        if orderby is None:
+            orderby = colist
+        query = "select %s from %s order by %s" % (colist, table_name, orderby)
+        if debug:
+            print("query:" + query)
+        csr.execute(query)
         rows = csr.fetchall()
         for row in rows:
             print('[%s]->%s' % (colist, row), file=outf)
@@ -107,10 +142,10 @@ def dumpTableToFileCursor(csr, table_name, colist, outfile):
     return False
 
 # Return true if dump to file, False if fail or database error.
-def dumpTableToFile(conn, table_name, colist, outfile):
+def dumpTableToFile(conn, table_name, colist, outfile, debug=False, orderby=None):
     try:
         csr = conn.cursor()
-        ret = dumpTableToFileCursor(csr, table_name, colist, outfile)
+        ret = dumpTableToFileCursor(csr, table_name, colist, outfile, debug, orderby)
         csr.close()
         return ret
     except mysql.connector.errors.Error as err:
@@ -120,11 +155,11 @@ def dumpTableToFile(conn, table_name, colist, outfile):
 
 # here we just use cursors, but not close them.
 # Return True if compared, and False if there is error during dumping
-def compareTableCursorUsingDiff(csr1, csr2, table_name, colist):
+def compareTableCursorUsingDiff(csr1, csr2, table_name, colist, debug=False, orderby=None):
     fname1 = "__records1"
     fname2 = "__records2"
-    ret1 = dumpTableToFileCursor(csr1, table_name, colist, fname1)
-    ret2 = dumpTableToFileCursor(csr2, table_name, colist, fname2)
+    ret1 = dumpTableToFileCursor(csr1, table_name, colist, fname1, debug, orderby)
+    ret2 = dumpTableToFileCursor(csr2, table_name, colist, fname2, debug, orderby)
     if ret1 and ret2:
         ret = os.system("diff %s %s" % (fname1, fname2))
         if ret == 0:
@@ -133,10 +168,15 @@ def compareTableCursorUsingDiff(csr1, csr2, table_name, colist):
     return False
 
 # Return True if compare successfully, and False if not compared.
-def compareTableCursor(csr1, csr2, table_name, colist):
+def compareTableCursor(csr1, csr2, table_name, colist, debug=False, orderby=None):
     try:
-        csr1.execute("select %s from %s order by %s" % (colist, table_name, colist))
-        csr2.execute("select %s from %s order by %s" % (colist, table_name, colist))
+        if orderby is None:
+            orderby = colist
+        query = "select %s from %s order by %s" % (colist, table_name, orderby)
+        if debug:
+            print("query:" + query)
+        csr1.execute(query)
+        csr2.execute(query)
         while True:
             rec1 = csr1.fetchone()
             rec2 = csr2.fetchone()

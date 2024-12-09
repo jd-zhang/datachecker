@@ -13,8 +13,9 @@ from util import *
 # if dump_state is running and dispatch state is 'stop by manual', first startDispatchWrite, then sleep, and then start from stop_dump_job.
 # the case of dump_state=='stop by manual' and dispatch_sate=='stop by manual' does not exist?
 
-def checkProcess(job_params, srcparams, destparams, src, dest, debug=False, skipcdc=False):
+def checkProcess(job_params, srcparams, destparams, src, dest, debug=False):
     if debug:
+        print("check without cdc")
         print("from %s to %s" % (src, dest))
         print("job_params:\n%s" % str(job_params))
         print("src: %s, params:\n%s" % (src, str(srcparams)))
@@ -119,27 +120,7 @@ def checkProcess(job_params, srcparams, destparams, src, dest, debug=False, skip
             job_params['job_name'], job_params['dump_tables'],  debug)
     if debug:
         print("start dispatch write at %s : %s" % (str(time.ctime()), str(ret)))
-    tbs=getTableNamesCursor(csr1)
-    if tbs is None:
-        print('can not get table list')
-        return False
-    for tb in tbs:
-        if tb == 'kunlun_cdc_dump_state':
-            continue
-        reobj = re.match(job_params['dump_tables'], '%s.%s' % (srcparams['db'], tb))
-        if reobj is not None:
-            print('checking table %s' % tb)
-            cols = getColNamesCursor(csr1,  tb)
-            if cols is None:
-                print('can not get column list')
-                return False
-            colist=",".join(cols)
-            ret = compareTableCursor(csr1, csr2, tb, colist)
-            #ret = compareTableCursorUsingDiff(csr1, csr2, tb, colist)
-            if ret:
-                print('finish checking table %s' % tb)
-            else:
-                print('fail to check table %s' % tb)
+    doCompare(csr1, csr2, src, job_params['dump_tables'], srcparams['db'], debug)
     csr2.close()
     csr1.close()
     conn2.close()
@@ -147,6 +128,7 @@ def checkProcess(job_params, srcparams, destparams, src, dest, debug=False, skip
 
 def checkProcessNoCDC(job_params, srcparams, destparams, src, dest, debug=False):
     if debug:
+        print("check without cdc")
         print("from %s to %s" % (src, dest))
         print("job_params:\n%s" % str(job_params))
         print("src: %s, params:\n%s" % (src, str(srcparams)))
@@ -165,31 +147,53 @@ def checkProcessNoCDC(job_params, srcparams, destparams, src, dest, debug=False)
         print('can not connect to dest database')
         return False
     csr2 = conn2.cursor()
+    doCompare(csr1, csr2, src, job_params['dump_tables'], srcparams['db'], debug)
+    csr2.close()
+    csr1.close()
+    conn2.close()
+    conn1.close()
+
+def getOrderBy(csr, tbname, cols, src, debug):
+    if src == 'mysql' or src == 'proxysql':
+        pris = getMySQLPrimaryKeysCursor(csr, tbname)
+        if pris is not None and len(pris) > 0:
+            if debug:
+                print("found primary key(s): %s" % str(pris))
+            return ",".join(pris)
+        uniqs = getMySQLUniqueKeysCursor(csr, tbname)
+        if uniqs is not None and len(uniqs) > 0:
+            if debug:
+                print("found unique key(s): %s" % str(uniqs))
+            return ",".join(uniqs)
+        return ",".join(cols)
+    else:
+        return ",".join(cols)
+
+def doCompare(csr1, csr2, src, dump_tables, srcdb, debug=False):
     tbs=getTableNamesCursor(csr1)
+    if debug:
+        print("found tables:%s" % str(tbs))
     if tbs is None:
         print('can not get table list')
         return False
     for tb in tbs:
         if tb == 'kunlun_cdc_dump_state':
             continue
-        reobj = re.match(job_params['dump_tables'], '%s.%s' % (srcparams['db'], tb))
+        reobj = re.match(dump_tables, '%s.%s' % (srcdb, tb))
         if reobj is not None:
             print('checking table %s' % tb)
             cols = getColNamesCursor(csr1,  tb)
+            orderby = getOrderBy(csr1, tb, cols, src, debug)
             if cols is None:
                 print('can not get column list')
                 return False
             colist=",".join(cols)
-            ret = compareTableCursor(csr1, csr2, tb, colist)
-            #ret = compareTableCursorUsingDiff(csr1, csr2, tb, colist)
+            ret = compareTableCursor(csr1, csr2, tb, colist, debug, orderby)
+            #ret = compareTableCursorUsingDiff(csr1, csr2, tb, colist, debug, orderby)
             if ret:
                 print('finish checking table %s' % tb)
             else:
                 print('fail to check table %s' % tb)
-    csr2.close()
-    csr1.close()
-    conn2.close()
-    conn1.close()
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description='Specify the arguments.')
