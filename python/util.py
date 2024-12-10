@@ -7,6 +7,7 @@ import mysql.connector
 import mysql.connector.constants
 import os
 import time
+import inspect
 
 def getTime():
     return int(time.time())
@@ -39,6 +40,45 @@ def getMySQLConn(host, port, user, password, dbname):
         # TODO: print/show the error
         pass
     return conn
+
+def getClusterMetaSummary(conn):
+    try:
+        csr = conn.cursor()
+        csr.execute('select cluster_id, cluster_name from pg_cluster_meta')
+        mrow = csr.fetchone()
+        csr.close()
+        return {'cluster_id':mrow[0], 'cluster_name':mrow[1]}
+    except mysql.connector.errors.Error as err:
+        # TODO: print/show the error
+        return None
+
+def getClusterMetaNodes(conn):
+    try:
+        nodes = []
+        csr = conn.cursor()
+        csr.execute('select hostaddr, port, user_name, passwd from pg_cluster_meta_nodes where is_master=1')
+        rows = csr.fetchall()
+        for mrow in rows:
+            nodes.append({'hostaddr':mrow[0], 'port':mrow[1], 'user_name':mrow[2], 'passwd':mrow[3]})
+        csr.close()
+        return nodes
+    except mysql.connector.errors.Error as err:
+        # TODO: print/show the error
+        return None
+
+def getClusterShardNodes(conn):
+    try:
+        nodes = []
+        csr = conn.cursor()
+        csr.execute('select hostaddr, port, user_name, passwd, shard_id from pg_shard_node')
+        rows = csr.fetchall()
+        for row in rows:
+            nodes.append({'hostaddr':row[0], 'port':row[1], 'user_name':row[2], 'passwd':row[3], 'shard_id':row[4]})
+        csr.close()
+        return nodes
+    except mysql.connector.errors.Error as err:
+        # TODO: print/show the error
+        return None
 
 # here do not close cursor
 # return None on database error
@@ -227,13 +267,15 @@ def getCDCEndPoint(ipport):
 # return the response object if success, and None if fail
 def postRequests(url, reqdata, debug=False, maxtry=10):
     # TODO: Add handle for debug
+    current_frame = inspect.currentframe()
+    func_name = inspect.getouterframes(current_frame)[1][3]
     i = 0
     while i < maxtry:
         try:
             r = requests.post(url, data=reqdata)
             if r.ok:
-                if debug:
-                    print('debug info: ' + r.text)
+                #if debug:
+                #    print('debug info(%s): ' % func_name + r.text)
                 return r
         except requests.exceptions.RequestException as ex:
             # TODO: print/show the error
@@ -275,6 +317,7 @@ def getMySQLGTID(cur):
         cur.execute('select @@gtid_executed')
         row = cur.fetchall()[0]
         gtid = getString(row[0])
+        cur.execute("set transaction_isolation='REPEATABLE-READ'")
         cur.execute('start transaction with consistent snapshot')
         cur.execute('unlock tables')
         return gtid

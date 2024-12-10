@@ -183,6 +183,19 @@ def test11():
     csr1.close()
     conn1.close()
 
+def test12():
+    conn2 = getMySQLConn("192.168.0.111", 47002, "abc", "abc", "public")
+    minfo = getClusterMetaSummary(conn2)
+    print("minfo:" + str(minfo))
+    mnodes = getClusterMetaNodes(conn2)
+    print("mnodes:" + str(mnodes))
+    mnode = mnodes[0]
+    dnodes = getClusterShardNodes(conn2)
+    print("data nodes:" + str(dnodes))
+    metaconn = getMySQLConn(mnode['hostaddr'], mnode['port'], mnode['user_name'], mnode['passwd'], 'kunlun_metadata_db')
+    conn2.close()
+
+
 if __name__ == '__main__':
     #test2("http://192.168.0.110:58005/kunlun_cdc")
     #test2("http://192.168.0.136:18002/kunlun_cdc")
@@ -199,6 +212,7 @@ if __name__ == '__main__':
     cdcaddr="192.168.0.136:18002"
     #test9(jobname, maddr, dumptables, cdcaddr)
     #test10()
-    test11()
+    #test11()
+    test12()
     
 

@@ -15,7 +15,7 @@ from util import *
 
 def checkProcess(job_params, srcparams, destparams, src, dest, debug=False):
     if debug:
-        print("check without cdc")
+        print("check with cdc")
         print("from %s to %s" % (src, dest))
         print("job_params:\n%s" % str(job_params))
         print("src: %s, params:\n%s" % (src, str(srcparams)))
@@ -78,7 +78,10 @@ def checkProcess(job_params, srcparams, destparams, src, dest, debug=False):
         if gtid is None:
             print('can not get source gtid')
             return False
-        gtidpos = "-1@%s" % gtid
+        if src == 'mysql':
+            gtidpos = "-1@%s" % gtid
+        elif src == 'proxysql':
+            gtidpos = "1@%s" % gtid
     elif src == 'klustron':
         gtids = getKlustronGTIDs(csr1)
         if gtids is None:
