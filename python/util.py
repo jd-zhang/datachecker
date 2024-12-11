@@ -224,6 +224,7 @@ def compareTableCursorUsingDiff(csr1, csr2, table_name, colist, debug=False, ord
 # Return True if compare successfully, and False if not compared.
 def compareTableCursor(csr1, csr2, table_name, colist, debug=False, orderby=None):
     fetchCount = 10000
+    showTime = True
     try:
         if orderby is None:
             orderby = colist
@@ -235,9 +236,14 @@ def compareTableCursor(csr1, csr2, table_name, colist, debug=False, orderby=None
         foundDiff = False
         done1 = False
         done2 = False
+        fetchtime = 0
+        comptime = 0
         while True:
+            t1 = time.time()
             rows1 = csr1.fetchmany(size=fetchCount)
             rows2 = csr2.fetchmany(size=fetchCount)
+            t2 = time.time()
+            fetchtime += t2 - t1
             chksz = len(rows1)
             if len(rows2) < chksz:
                 chksz = len(rows2)
@@ -263,14 +269,22 @@ def compareTableCursor(csr1, csr2, table_name, colist, debug=False, orderby=None
                 done1 = True
             if len(rows2) < fetchCount:
                 done2 = True
+            t3 = time.time()
+            comptime += t3 - t2
             if foundDiff or done1 or done2:
                 break
+        t1 = time.time()
         if not done1:
             clearCursorRecs(csr1)
         if not done2:
             clearCursorRecs(csr2)
+        t2 = time.time()
         if not foundDiff:
             print("records are same")
+        if showTime:
+            print("fetch time:" + str(fetchtime))
+            print("comp time:" + str(comptime))
+            print("clear time:" + str(t2 - t1))
         return True
     except mysql.connector.errors.Error as err:
         # TODO: print/show the error
