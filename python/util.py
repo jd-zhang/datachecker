@@ -223,8 +223,9 @@ def compareTableCursorUsingDiff(csr1, csr2, table_name, colist, debug=False, ord
 
 # Return True if compare successfully, and False if not compared.
 def compareTableCursor(csr1, csr2, table_name, colist, debug=False, orderby=None):
-    fetchCount = 10000
+    fetchCount = 50000
     showTime = True
+    showProcess = True
     try:
         if orderby is None:
             orderby = colist
@@ -238,11 +239,17 @@ def compareTableCursor(csr1, csr2, table_name, colist, debug=False, orderby=None
         done2 = False
         fetchtime = 0
         comptime = 0
+        k = 1
         while True:
             t1 = time.time()
             rows1 = csr1.fetchmany(size=fetchCount)
             rows2 = csr2.fetchmany(size=fetchCount)
             t2 = time.time()
+            if showProcess:
+                print(k, end=' ', flush=True)
+                if k % 50 == 0:
+                    print("")
+            k = k + 1
             fetchtime += t2 - t1
             chksz = len(rows1)
             if len(rows2) < chksz:
@@ -252,18 +259,18 @@ def compareTableCursor(csr1, csr2, table_name, colist, debug=False, orderby=None
                 rec1 = rows1[i]
                 rec2 = rows2[i]
                 if rec1 != rec2:
-                    print("the record in source is %s, but the record in target is %s" % (str(rec1), str(rec2)))
+                    print("\nthe record in source is %s, but the record in target is %s" % (str(rec1), str(rec2)))
                     foundDiff = True
                     break
                 i = i + 1
             if not foundDiff:
                 if i < len(rows1):
                     rec1 = rows1[i]
-                    print("source has record %s, but target does not have it !" % str(rec1))
+                    print("\nsource has record %s, but target does not have it !" % str(rec1))
                     foundDiff = True
                 elif i < len(rows2):
                     rec2 = rows2[i]
-                    print("target has record %s, but source does not have it !" % str(rec2))
+                    print("\ntarget has record %s, but source does not have it !" % str(rec2))
                     foundDiff = True
             if len(rows1) < fetchCount:
                 done1 = True
@@ -280,7 +287,7 @@ def compareTableCursor(csr1, csr2, table_name, colist, debug=False, orderby=None
             clearCursorRecs(csr2)
         t2 = time.time()
         if not foundDiff:
-            print("records are same")
+            print("\nrecords are same")
         if showTime:
             print("fetch time:" + str(fetchtime))
             print("comp time:" + str(comptime))
