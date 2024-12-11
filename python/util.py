@@ -8,6 +8,7 @@ import mysql.connector.constants
 import os
 import time
 import inspect
+import asyncio
 
 def getTime():
     return int(time.time())
@@ -42,6 +43,16 @@ def getMySQLConn(host, port, user, password, dbname):
     return conn
 
 def clearCursorRecs(cur):
+    fetchCount = 10000
+    try:
+        while True:
+            unused = cur.fetchmany(fetchCount)
+            if unused is None or len(unused) == 0:
+                break
+    except mysql.connector.errors.Error as err:
+        pass
+
+async def clearCursorRecsAsync(cur):
     fetchCount = 10000
     try:
         while True:
@@ -221,6 +232,17 @@ def compareTableCursorUsingDiff(csr1, csr2, table_name, colist, debug=False, ord
         return True
     return False
 
+async def getRows(csr, fetchCount):
+    return tuple(csr.fetchmany(size=fetchCount))
+
+async def getRowsPair(csr1, csr2, fetchCount):
+    rowspair = await asyncio.gather(getRows(csr1, fetchCount), getRows(csr2, fetchCount))
+    return rowspair
+
+async def clearTwoCursorsAsync(csr1, csr2):
+    res = await asyncio.gather(clearCursorRecsAsync(csr1), clearCursorRecsAsync(csr2))
+    return res
+
 # Return True if compare successfully, and False if not compared.
 def compareTableCursor(csr1, csr2, table_name, colist, debug=False, orderby=None):
     fetchCount = 50000
@@ -242,8 +264,10 @@ def compareTableCursor(csr1, csr2, table_name, colist, debug=False, orderby=None
         k = 1
         while True:
             t1 = time.time()
-            rows1 = csr1.fetchmany(size=fetchCount)
-            rows2 = csr2.fetchmany(size=fetchCount)
+            loop = asyncio.get_event_loop()
+            rowspair = loop.run_until_complete(getRowsPair(csr1, csr2,fetchCount))
+            rows1 = rowspair[0]
+            rows2 = rowspair[1]
             t2 = time.time()
             if showProcess:
                 print(k, end=' ', flush=True)
@@ -281,10 +305,8 @@ def compareTableCursor(csr1, csr2, table_name, colist, debug=False, orderby=None
             if foundDiff or done1 or done2:
                 break
         t1 = time.time()
-        if not done1:
-            clearCursorRecs(csr1)
-        if not done2:
-            clearCursorRecs(csr2)
+        loop = asyncio.get_event_loop()
+        loop.run_until_complete(clearTwoCursorsAsync(csr1, csr2))
         t2 = time.time()
         if not foundDiff:
             print("\nrecords are same")

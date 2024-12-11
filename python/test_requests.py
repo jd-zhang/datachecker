@@ -3,6 +3,7 @@ from util import *
 import re
 import inspect
 import sys
+import asyncio
 
 def test1(url):
     r = requests.get(url)
@@ -195,6 +196,16 @@ def test12():
     metaconn = getMySQLConn(mnode['hostaddr'], mnode['port'], mnode['user_name'], mnode['passwd'], 'kunlun_metadata_db')
     conn2.close()
 
+def test13sub(v):
+    print("value in test13sub: %s" % v)
+    return v
+
+async def test13async():
+    vs = await asyncio.gather(test13sub('sub1'), test13sub('sub2'))
+    return vs
+
+def test13():
+    vs = asyncio.run(test13async())
 
 if __name__ == '__main__':
     #test2("http://192.168.0.110:58005/kunlun_cdc")
@@ -213,6 +224,7 @@ if __name__ == '__main__':
     #test9(jobname, maddr, dumptables, cdcaddr)
     #test10()
     #test11()
-    test12()
+    #test12()
+    test13()
     
 
