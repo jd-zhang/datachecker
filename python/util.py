@@ -41,6 +41,16 @@ def getMySQLConn(host, port, user, password, dbname):
         pass
     return conn
 
+def clearCursorRecs(cur):
+    fetchCount = 10000
+    try:
+        while True:
+            unused = cur.fetchmany(fetchCount)
+            if unused is None or len(unused) == 0:
+                break
+    except mysql.connector.errors.Error as err:
+        pass
+
 def getClusterMetaSummary(conn):
     try:
         csr = conn.cursor()
@@ -160,6 +170,7 @@ def getTableNames(conn1):
 # Here we just use cursor, but not close it.
 # Return True if dump to file, False if fail or database error.
 def dumpTableToFileCursor(csr, table_name, colist, outfile, debug=False, orderby=None):
+    fetchCount = 10000
     try:
         outf = open(outfile, 'w')
         if orderby is None:
@@ -168,9 +179,12 @@ def dumpTableToFileCursor(csr, table_name, colist, outfile, debug=False, orderby
         if debug:
             print("query:" + query)
         csr.execute(query)
-        rows = csr.fetchall()
-        for row in rows:
-            print('[%s]->%s' % (colist, row), file=outf)
+        while True:
+            rows = csr.fetchmany(size=fetchCount)
+            if rows is None or len(rows) == 0:
+                break
+            for row in rows:
+                print('[%s]->%s' % (colist, row), file=outf)
         outf.close()
         return True
     except mysql.connector.errors.Error as err:
@@ -209,6 +223,7 @@ def compareTableCursorUsingDiff(csr1, csr2, table_name, colist, debug=False, ord
 
 # Return True if compare successfully, and False if not compared.
 def compareTableCursor(csr1, csr2, table_name, colist, debug=False, orderby=None):
+    fetchCount = 10000
     try:
         if orderby is None:
             orderby = colist
@@ -217,25 +232,46 @@ def compareTableCursor(csr1, csr2, table_name, colist, debug=False, orderby=None
             print("query:" + query)
         csr1.execute(query)
         csr2.execute(query)
+        foundDiff = False
+        done1 = False
+        done2 = False
         while True:
-            rec1 = csr1.fetchone()
-            rec2 = csr2.fetchone()
-            if rec1 is None and rec2 is None:
-                print("records are same!")
-                return True
-            elif rec1 is None and rec2 is not None:
-                print("target has record %s, but source does not have it !" % str(rec2))
-                csr2.fetchall()
-                return True
-            elif rec1 is not None and rec2 is None:
-                print("source has record %s, but target does not have it !" % str(rec1))
-                csr1.fetchall()
-                return True
-            elif rec1 != rec2:
-                print("the record in source is %s, but the record in target is %s" % (str(rec1), str(rec2)))
-                csr1.fetchall()
-                csr2.fetchall()
-                return True
+            rows1 = csr1.fetchmany(size=fetchCount)
+            rows2 = csr2.fetchmany(size=fetchCount)
+            chksz = len(rows1)
+            if len(rows2) < chksz:
+                chksz = len(rows2)
+            i = 0
+            while i < chksz:
+                rec1 = rows1[i]
+                rec2 = rows2[i]
+                if rec1 != rec2:
+                    print("the record in source is %s, but the record in target is %s" % (str(rec1), str(rec2)))
+                    foundDiff = True
+                    break
+                i = i + 1
+            if not foundDiff:
+                if i < len(rows1):
+                    rec1 = rows1[i]
+                    print("source has record %s, but target does not have it !" % str(rec1))
+                    foundDiff = True
+                elif i < len(rows2):
+                    rec2 = rows2[i]
+                    print("target has record %s, but source does not have it !" % str(rec2))
+                    foundDiff = True
+            if len(rows1) < fetchCount:
+                done1 = True
+            if len(rows2) < fetchCount:
+                done2 = True
+            if foundDiff or done1 or done2:
+                break
+        if not done1:
+            clearCursorRecs(csr1)
+        if not done2:
+            clearCursorRecs(csr2)
+        if not foundDiff:
+            print("records are same")
+        return True
     except mysql.connector.errors.Error as err:
         # TODO: print/show the error
         # print(str(err))
