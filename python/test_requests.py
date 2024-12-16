@@ -196,7 +196,7 @@ def test12():
     metaconn = getMySQLConn(mnode['hostaddr'], mnode['port'], mnode['user_name'], mnode['passwd'], 'kunlun_metadata_db')
     conn2.close()
 
-def test13sub(v):
+async def test13sub(v):
     print("value in test13sub: %s" % v)
     return v
 
@@ -205,7 +205,9 @@ async def test13async():
     return vs
 
 def test13():
-    vs = asyncio.run(test13async())
+    loop = asyncio.get_event_loop()
+    vs = loop.run_until_complete(test13async())
+    print("vs:"+str(vs))
 
 if __name__ == '__main__':
     #test2("http://192.168.0.110:58005/kunlun_cdc")

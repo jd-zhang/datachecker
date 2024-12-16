@@ -9,6 +9,7 @@ import os
 import time
 import inspect
 import asyncio
+import threading
 
 def getTime():
     return int(time.time())
@@ -49,6 +50,22 @@ def clearCursorRecs(cur):
             unused = cur.fetchmany(fetchCount)
             if unused is None or len(unused) == 0:
                 break
+    except mysql.connector.errors.Error as err:
+        pass
+
+def closeCursor(cur):
+    if cur is None:
+        return
+    try:
+        cur.close()
+    except mysql.connector.errors.Error as err:
+        pass
+
+def closeConnection(conn):
+    if conn is None:
+        return
+    try:
+        conn.close()
     except mysql.connector.errors.Error as err:
         pass
 
@@ -232,11 +249,18 @@ def compareTableCursorUsingDiff(csr1, csr2, table_name, colist, debug=False, ord
         return True
     return False
 
-async def getRows(csr, fetchCount):
-    return tuple(csr.fetchmany(size=fetchCount))
+async def getRowsAsync(csr, fetchCount):
+    t1 = time.time()
+    retrows = tuple(csr.fetchmany(size=fetchCount))
+    t2 = time.time()
+    return retrows, t2 - t1
 
-async def getRowsPair(csr1, csr2, fetchCount):
-    rowspair = await asyncio.gather(getRows(csr1, fetchCount), getRows(csr2, fetchCount))
+# This does not help, so do not use it now.
+async def getRowsAsyncWrapper(src, fetchCount):
+    return await getRows(src, fetchCount)
+
+async def getRowsPairAsync(csr1, csr2, fetchCount):
+    rowspair = await asyncio.gather(getRowsAsync(csr1, fetchCount), getRowsAsync(csr2, fetchCount))
     return rowspair
 
 async def clearTwoCursorsAsync(csr1, csr2):
@@ -244,8 +268,8 @@ async def clearTwoCursorsAsync(csr1, csr2):
     return res
 
 # Return True if compare successfully, and False if not compared.
-def compareTableCursor(csr1, csr2, table_name, colist, debug=False, orderby=None):
-    fetchCount = 50000
+def compareTableCursorAsync(csr1, csr2, table_name, colist, debug=False, orderby=None):
+    fetchCount = 2000
     showTime = True
     showProcess = True
     try:
@@ -253,28 +277,32 @@ def compareTableCursor(csr1, csr2, table_name, colist, debug=False, orderby=None
             orderby = colist
         query = "select %s from %s order by %s" % (colist, table_name, orderby)
         if debug:
-            print("query:" + query)
+            print("(table:%s) query:%s" % (table_name, query))
         csr1.execute(query)
         csr2.execute(query)
         foundDiff = False
         done1 = False
         done2 = False
         fetchtime = 0
+        ftime1 = 0
+        ftime2 = 0
         comptime = 0
-        k = 1
+        #k = 1
         while True:
             t1 = time.time()
             loop = asyncio.get_event_loop()
-            rowspair = loop.run_until_complete(getRowsPair(csr1, csr2,fetchCount))
-            rows1 = rowspair[0]
-            rows2 = rowspair[1]
+            rowspair = loop.run_until_complete(getRowsPairAsync(csr1, csr2,fetchCount))
+            rows1 = rowspair[0][0]
+            rows2 = rowspair[1][0]
             t2 = time.time()
-            if showProcess:
-                print(k, end=' ', flush=True)
-                if k % 50 == 0:
-                    print("")
-            k = k + 1
+            #if showProcess:
+            #    print(k, end=' ', flush=True)
+            #    if k % 50 == 0:
+            #        print("")
+            #k = k + 1
             fetchtime += t2 - t1
+            ftime1 += rowspair[0][1]
+            ftime2 += rowspair[1][1]
             chksz = len(rows1)
             if len(rows2) < chksz:
                 chksz = len(rows2)
@@ -283,18 +311,18 @@ def compareTableCursor(csr1, csr2, table_name, colist, debug=False, orderby=None
                 rec1 = rows1[i]
                 rec2 = rows2[i]
                 if rec1 != rec2:
-                    print("\nthe record in source is %s, but the record in target is %s" % (str(rec1), str(rec2)))
+                    print("\n(table:%s) the record in source is %s, but the record in target is %s" % (table_name, str(rec1), str(rec2)))
                     foundDiff = True
                     break
                 i = i + 1
             if not foundDiff:
                 if i < len(rows1):
                     rec1 = rows1[i]
-                    print("\nsource has record %s, but target does not have it !" % str(rec1))
+                    print("\n(table:%s) source has record %s, but target does not have it !" % (table_name, str(rec1)))
                     foundDiff = True
                 elif i < len(rows2):
                     rec2 = rows2[i]
-                    print("\ntarget has record %s, but source does not have it !" % str(rec2))
+                    print("\n(table:%s) target has record %s, but source does not have it !" % (table_name, str(rec2)))
                     foundDiff = True
             if len(rows1) < fetchCount:
                 done1 = True
@@ -304,16 +332,116 @@ def compareTableCursor(csr1, csr2, table_name, colist, debug=False, orderby=None
             comptime += t3 - t2
             if foundDiff or done1 or done2:
                 break
-        t1 = time.time()
-        loop = asyncio.get_event_loop()
-        loop.run_until_complete(clearTwoCursorsAsync(csr1, csr2))
-        t2 = time.time()
+        #t1 = time.time()
+        #loop = asyncio.get_event_loop()
+        #loop.run_until_complete(clearTwoCursorsAsync(csr1, csr2))
+        #t2 = time.time()
         if not foundDiff:
-            print("\nrecords are same")
+            print("\n(table:%s) records are same" % table_name)
         if showTime:
-            print("fetch time:" + str(fetchtime))
-            print("comp time:" + str(comptime))
-            print("clear time:" + str(t2 - t1))
+            print("(table:%s) fetch time: %s" % (table_name,str(fetchtime)))
+            print("(table:%s) fetch time 1: %s" % (table_name,str(ftime1)))
+            print("(table:%s) fetch time 2: %s" % (table_name,str(ftime2)))
+            print("(table:%s) comp time: %s" % (table_name,str(comptime)))
+            #print("(table:%s) clear time: %s" % (table_name,str(t2 - t1)))
+        return True
+    except mysql.connector.errors.Error as err:
+        # TODO: print/show the error
+        # print(str(err))
+        pass
+    return False
+
+class FetchThread(threading.Thread):
+    def __init__(self, cur, fetchCount, retlist):
+        threading.Thread.__init__(self)
+        self.cur = cur
+        self.fetchCount = fetchCount
+        self.retlist = retlist
+    def run(self):
+        t1 = time.time()
+        rows = self.cur.fetchmany(size=self.fetchCount)
+        t2 = time.time()
+        self.retlist.append(rows)
+        self.retlist.append(t2-t1)
+
+# Return True if compare successfully, and False if not compared.
+def compareTableCursorMT(csr1, csr2, table_name, colist, debug=False, orderby=None):
+    fetchCount = 2000
+    showTime = True
+    showProcess = True
+    try:
+        if orderby is None:
+            orderby = colist
+        query = "select %s from %s order by %s" % (colist, table_name, orderby)
+        if debug:
+            print("(table:%s) query:%s" % (table_name, query))
+        csr1.execute(query)
+        csr2.execute(query)
+        foundDiff = False
+        done1 = False
+        done2 = False
+        fetchtime = 0
+        ftime1 = 0
+        ftime2 = 0
+        comptime = 0
+        #k = 1
+        while True:
+            t1 = time.time()
+            result1 = []
+            result2 = []
+            thr1 = FetchThread(csr1, fetchCount, result1)
+            thr2 = FetchThread(csr2, fetchCount, result2)
+            thr1.start()
+            thr2.start()
+            thr1.join()
+            thr2.join()
+            rows1 = result1[0]
+            rows2 = result2[0]
+            t2 = time.time()
+            #if showProcess:
+            #    print(k, end=' ', flush=True)
+            #    if k % 50 == 0:
+            #        print("")
+            #k = k + 1
+            fetchtime += t2 - t1
+            ftime1 += result1[1]
+            ftime2 += result2[1]
+            chksz = len(rows1)
+            if len(rows2) < chksz:
+                chksz = len(rows2)
+            i = 0
+            while i < chksz:
+                rec1 = rows1[i]
+                rec2 = rows2[i]
+                if rec1 != rec2:
+                    print("\n(table:%s) the record in source is %s, but the record in target is %s" % (table_name, str(rec1), str(rec2)))
+                    foundDiff = True
+                    break
+                i = i + 1
+            if not foundDiff:
+                if i < len(rows1):
+                    rec1 = rows1[i]
+                    print("\n(table:%s) source has record %s, but target does not have it !" % (table_name, str(rec1)))
+                    foundDiff = True
+                elif i < len(rows2):
+                    rec2 = rows2[i]
+                    print("\n(table:%s) target has record %s, but source does not have it !" % (table_name, str(rec2)))
+                    foundDiff = True
+            if len(rows1) < fetchCount:
+                done1 = True
+            if len(rows2) < fetchCount:
+                done2 = True
+            t3 = time.time()
+            comptime += t3 - t2
+            if foundDiff or done1 or done2:
+                break
+        if not foundDiff:
+            print("\n(table:%s) records are same" % table_name)
+        if showTime:
+            print("(table:%s) fetch time: %s" % (table_name,str(fetchtime)))
+            print("(table:%s) fetch time 1: %s" % (table_name,str(ftime1)))
+            print("(table:%s) fetch time 2: %s" % (table_name,str(ftime2)))
+            print("(table:%s) comp time: %s" % (table_name,str(comptime)))
         return True
     except mysql.connector.errors.Error as err:
         # TODO: print/show the error
@@ -411,6 +539,7 @@ def getMySQLGTID(cur):
 # If there is database error, return None
 def getKlustronGTIDs(cur):
     try:
+        cur.execute("set transaction_isolation='repeatable read'")
         cur.execute('start transaction with snapshot')
         #cur.fetchall()
         cur.execute("show status like 'Binlog_snapshot_gtid_executed' ")

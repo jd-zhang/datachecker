@@ -3,6 +3,8 @@
 import sys
 import argparse
 import re
+import threading
+import asyncio
 
 from util import *
 
@@ -13,19 +15,50 @@ from util import *
 # if dump_state is running and dispatch state is 'stop by manual', first startDispatchWrite, then sleep, and then start from stop_dump_job.
 # the case of dump_state=='stop by manual' and dispatch_sate=='stop by manual' does not exist?
 
-def checkProcess(job_params, srcparams, destparams, src, dest, debug=False):
+def checkProcess(job_params, srcparams, destparams, src, dest, useasync, debug=False):
     if debug:
         print("check with cdc")
         print("from %s to %s" % (src, dest))
         print("job_params:\n%s" % str(job_params))
         print("src: %s, params:\n%s" % (src, str(srcparams)))
         print("dest: %s, params:\n%s" % (dest, str(destparams)))
+    conn1 = getMySQLConnUsingParams(srcparams)
+    if conn1 is None:
+        print('can not connect to source database')
+        return False
+    csr1 = conn1.cursor()
+    tbs=getTableNamesCursor(csr1)
+    csr1.close()
+    conn1.close()
+    if debug:
+        print("found tables:%s" % str(tbs))
+    if tbs is None:
+        print('can not get table list')
+        return False
+    dump_tables = job_params['dump_tables']
+    srcdb = srcparams['db']
+    thrs = []
+    i = 1
+    for tb in tbs:
+        if tb == 'kunlun_cdc_dump_state':
+            continue
+        reobj = re.match(dump_tables, '%s.%s' % (srcdb, tb))
+        if reobj is not None:
+            print('checking table %s in thread %d' % (tb, i))
+            thr = getCompareThread(job_params, srcparams, destparams, tb, src, dest, useasync, debug)
+            thrs.append(thr)
+            thr.start()
+            i = i + 1
+    for thr in thrs:
+        thr.join()
+
+def getCompareThread(job_params, srcparams, destparams, tb, src, dest, useasync, debug):
     dump_stop_str = 'stop by manual'
     dispatch_stop_str = 'stop by manual'
     worker = getCDCPrimary(job_params['cdc'], debug)
     if worker is None:
         print("No primary for cdc nodes, quit")
-        return False
+        return None
     r = cdcGetJobState(worker, job_params['metadbs'],
             job_params['job_name'], job_params['dump_tables'], debug)
     if r is None or r['error_code'] != '0':
@@ -48,27 +81,25 @@ def checkProcess(job_params, srcparams, destparams, src, dest, debug=False):
         if debug:
             print("stop dump job at %s : %s" % (str(time.ctime()), str(ret)))
     # always stop 20 for seconds, during debug mode.
-    if debug:
-        time.sleep(20)
-    else:
-        time.sleep(5)
+    #if debug:
+    #    time.sleep(20)
+    #else:
+    #    time.sleep(5)
     print("wait for dump job to stop ...")
     waitForStopDump(worker, job_params['metadbs'],
             job_params['job_name'], job_params['dump_tables'], debug)
-    if debug:
-        sec=50
-        print("sleep %d seconds: " % sec)
-        i=0
-        while i < sec:
-            time.sleep(1)
-            i+=1
-            print(i, end=' ', flush=True)
-        print("")
-    else:
-        time.sleep(10)
-    params = srcparams
-    conn1 = getMySQLConn(params['host'], params['port'], params['user'],
-            params['password'], params['db'])
+    #if debug:
+    #    sec=50
+    #    print("sleep %d seconds: " % sec)
+    #    i=0
+    #    while i < sec:
+    #        time.sleep(1)
+    #        i+=1
+    #        print(i, end=' ', flush=True)
+    #    print("")
+    #else:
+    #    time.sleep(10)
+    conn1 = getMySQLConnUsingParams(srcparams)
     if conn1 is None:
         print('can not connect to source database')
         return False
@@ -103,9 +134,7 @@ def checkProcess(job_params, srcparams, destparams, src, dest, debug=False):
     print("wait for dispatch write job to stop ...")
     waitForGTIDPos(worker, job_params['metadbs'],
             job_params['job_name'], job_params['dump_tables'], debug)
-    params = destparams
-    conn2 = getMySQLConn(params['host'], params['port'], params['user'],
-            params['password'], params['db'])
+    conn2 = getMySQLConnUsingParams(destparams)
     if conn2 is None:
         print('can not connect to dest database')
         return False
@@ -123,80 +152,133 @@ def checkProcess(job_params, srcparams, destparams, src, dest, debug=False):
             job_params['job_name'], job_params['dump_tables'],  debug)
     if debug:
         print("start dispatch write at %s : %s" % (str(time.ctime()), str(ret)))
-    doCompare(csr1, csr2, src, job_params['dump_tables'], srcparams['db'], debug)
-    csr2.close()
-    csr1.close()
-    conn2.close()
-    conn1.close()
+    thr = CompareThread(conn1, csr1, conn2, csr2, src, tb, useasync, debug)
+    return thr
 
-def checkProcessNoCDC(job_params, srcparams, destparams, src, dest, debug=False):
+class CompareThread(threading.Thread):
+    def __init__(self, conn1, csr1, conn2, csr2, src, tb, useasync, debug):
+        threading.Thread.__init__(self)
+        self.conn1 = conn1
+        self.csr1 = csr1
+        self.conn2 = conn2
+        self.csr2 = csr2
+        self.src = src
+        self.tb = tb
+        self.useasync = useasync
+        self.debug = debug
+    def run(self):
+        if self.useasync:
+            new_loop = asyncio.new_event_loop()
+            asyncio.set_event_loop(new_loop)
+        doCompareTable(self.csr1, self.csr2, self.src, self.tb, self.useasync, self.debug)
+        if self.useasync:
+            new_loop.close()
+        closeCursor(self.csr1)
+        closeCursor(self.csr2)
+        closeConnection(self.conn1)
+        closeConnection(self.conn2)
+
+def checkProcessNoCDC(job_params, srcparams, destparams, src, dest, useasync, debug=False):
     if debug:
         print("check without cdc")
         print("from %s to %s" % (src, dest))
         print("job_params:\n%s" % str(job_params))
         print("src: %s, params:\n%s" % (src, str(srcparams)))
         print("dest: %s, params:\n%s" % (dest, str(destparams)))
-    params = srcparams
-    conn1 = getMySQLConn(params['host'], params['port'], params['user'],
-            params['password'], params['db'])
+    conn1 = getMySQLConnUsingParams(srcparams)
     if conn1 is None:
         print('can not connect to source database')
         return False
     csr1 = conn1.cursor()
-    params = destparams
-    conn2 = getMySQLConn(params['host'], params['port'], params['user'],
-            params['password'], params['db'])
-    if conn2 is None:
-        print('can not connect to dest database')
-        return False
-    csr2 = conn2.cursor()
-    doCompare(csr1, csr2, src, job_params['dump_tables'], srcparams['db'], debug)
-    csr2.close()
+    tbs=getTableNamesCursor(csr1)
     csr1.close()
-    conn2.close()
     conn1.close()
+    if debug:
+        print("found tables:%s" % str(tbs))
+    if tbs is None:
+        print('can not get table list')
+        return False
+    thrs = []
+    i = 1
+    dump_tables = job_params['dump_tables']
+    srcdb = srcparams['db']
+    for tb in tbs:
+        if tb == 'kunlun_cdc_dump_state':
+            continue
+        reobj = re.match(dump_tables, '%s.%s' % (srcdb, tb))
+        if reobj is not None:
+            print('checking table %s in thread %d' % (tb, i))
+            thr = CompareThreadNoCDC(srcparams, destparams, src, tb, useasync, debug)
+            thrs.append(thr)
+            thr.start()
+            i = i + 1
+    for thr in thrs:
+        thr.join()
+
+class CompareThreadNoCDC(threading.Thread):
+    def __init__(self, srcparams, destparams, src, tb, useasync, debug):
+        threading.Thread.__init__(self)
+        self.srcparams = srcparams
+        self.destparams = destparams
+        self.src = src
+        self.debug = debug
+        self.tb = tb
+        self.useasync = useasync
+    def run(self):
+        if self.useasync:
+            new_loop = asyncio.new_event_loop()
+            asyncio.set_event_loop(new_loop)
+        conn1 = getMySQLConnUsingParams(self.srcparams)
+        csr1 = conn1.cursor()
+        conn2 = getMySQLConnUsingParams(self.destparams)
+        csr2 = conn2.cursor()
+        doCompareTable(csr1, csr2, self.src, self.tb, self.useasync, self.debug)
+        if self.useasync:
+            new_loop.close()
+        closeCursor(csr1)
+        closeCursor(csr2)
+        closeConnection(conn1)
+        closeConnection(conn2)
+
+def getMySQLConnUsingParams(params):
+    conn = getMySQLConn(params['host'], params['port'], params['user'],
+            params['password'], params['db'])
+    return conn
 
 def getOrderBy(csr, tbname, cols, src, debug):
     if src == 'mysql' or src == 'proxysql':
         pris = getMySQLPrimaryKeysCursor(csr, tbname)
         if pris is not None and len(pris) > 0:
             if debug:
-                print("found primary key(s): %s" % str(pris))
+                print("(table:%s) found primary key(s): %s" % (tbname, str(pris)))
             return ",".join(pris)
         uniqs = getMySQLUniqueKeysCursor(csr, tbname)
         if uniqs is not None and len(uniqs) > 0:
             if debug:
-                print("found unique key(s): %s" % str(uniqs))
+                print("(table:%s) found unique key(s): %s" % (tbname, str(uniqs)))
             return ",".join(uniqs)
         return ",".join(cols)
     else:
         return ",".join(cols)
 
-def doCompare(csr1, csr2, src, dump_tables, srcdb, debug=False):
-    tbs=getTableNamesCursor(csr1)
-    if debug:
-        print("found tables:%s" % str(tbs))
-    if tbs is None:
-        print('can not get table list')
+def doCompareTable(csr1, csr2, src, tb, useasync, debug=False):
+    cols = getColNamesCursor(csr1,  tb)
+    orderby = getOrderBy(csr1, tb, cols, src, debug)
+    if cols is None:
+        print('can not get column list')
         return False
-    for tb in tbs:
-        if tb == 'kunlun_cdc_dump_state':
-            continue
-        reobj = re.match(dump_tables, '%s.%s' % (srcdb, tb))
-        if reobj is not None:
-            print('checking table %s' % tb)
-            cols = getColNamesCursor(csr1,  tb)
-            orderby = getOrderBy(csr1, tb, cols, src, debug)
-            if cols is None:
-                print('can not get column list')
-                return False
-            colist=",".join(cols)
-            ret = compareTableCursor(csr1, csr2, tb, colist, debug, orderby)
-            #ret = compareTableCursorUsingDiff(csr1, csr2, tb, colist, debug, orderby)
-            if ret:
-                print('finish checking table %s' % tb)
-            else:
-                print('fail to check table %s' % tb)
+    colist=",".join(cols)
+    if useasync:
+        ret = compareTableCursorAsync(csr1, csr2, tb, colist, debug, orderby)
+    else:
+        ret = compareTableCursorMT(csr1, csr2, tb, colist, debug, orderby)
+    #ret = compareTableCursorUsingDiff(csr1, csr2, tb, colist, debug, orderby)
+    if ret:
+        print('finish checking table %s' % tb)
+        return True
+    else:
+        print('fail to check table %s' % tb)
+        return False
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description='Specify the arguments.')
@@ -222,6 +304,7 @@ if __name__ == '__main__':
     parser.add_argument('--dest', type=str, help="destination", required=True, choices=["mysql", "proxysql", "klustron"])
     parser.add_argument('--skipcdc', help="whether to skip cdc", default=False, action='store_true')
     parser.add_argument('--debug', help="whether to turn on debug", default=False, action='store_true')
+    parser.add_argument('--useasync', help="whether to use asyncio", default=False, action='store_true')
     args = parser.parse_args()
     job_params = {
             "cdc": args.cdc,
@@ -244,7 +327,7 @@ if __name__ == '__main__':
             "db": args.dest_db
             }
     if args.skipcdc:
-        checkProcessNoCDC(job_params, src_params, dest_params, args.src, args.dest, args.debug)
+        checkProcessNoCDC(job_params, src_params, dest_params, args.src, args.dest, args.useasync, args.debug)
     else:
-        checkProcess(job_params, src_params, dest_params, args.src, args.dest, args.debug)
+        checkProcess(job_params, src_params, dest_params, args.src, args.dest, args.useasync, args.debug)
 
