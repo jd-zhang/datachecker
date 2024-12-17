@@ -91,7 +91,8 @@ def getCompareThread(job_params, srcparams, destparams, debug_params, tb, src, d
     #    time.sleep(20)
     #else:
     #    time.sleep(5)
-    print("wait for dump job to stop ...")
+    if debug:
+        print("wait for dump job to stop ...")
     waitForStopDump(worker, job_params['metadbs'],
             job_params['job_name'], job_params['dump_tables'], cdcdebug)
     #if debug:
@@ -132,12 +133,12 @@ def getCompareThread(job_params, srcparams, destparams, debug_params, tb, src, d
         pass
     if debug:
         print("gtidpos:"+gtidpos)
-    print("stop gtids pos")
+        print("stop gtids pos")
     ret = cdcStopGtidsPos(worker, job_params['metadbs'],
             job_params['job_name'], job_params['dump_tables'],  gtidpos, cdcdebug)
     if debug:
         print("set stop gtids pos at %s : %s" % (str(time.ctime()), str(ret)))
-    print("wait for dispatch write job to stop ...")
+        print("wait for dispatch write job to stop ...")
     waitForGTIDPos(worker, job_params['metadbs'],
             job_params['job_name'], job_params['dump_tables'], cdcdebug)
     conn2 = getMySQLConnUsingParams(destparams)
@@ -153,7 +154,8 @@ def getCompareThread(job_params, srcparams, destparams, debug_params, tb, src, d
         csr2.execute('start transaction with consistent snapshot')
     else:
         pass
-    print("start dispatch write job")
+    if debug:
+        print("start dispatch write job")
     ret = cdcStartDispatchWrite(worker, job_params['metadbs'],
             job_params['job_name'], job_params['dump_tables'],  cdcdebug)
     if debug:
@@ -218,8 +220,8 @@ def checkProcessNoCDC(job_params, srcparams, destparams, debug_params, src, dest
             continue
         reobj = re.match(dump_tables, '%s.%s' % (srcdb, tb))
         if reobj is not None:
-            print('checking table %s in thread %d' % (tb, i))
             thr = CompareThreadNoCDC(srcparams, destparams, debug, src, tb, useasync)
+            print('checking table %s in thread %d' % (tb, i))
             thrs.append(thr)
             thr.start()
             i = i + 1
