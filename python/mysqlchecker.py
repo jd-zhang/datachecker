@@ -134,7 +134,7 @@ def getCompareThread(job_params, srcparams, destparams, check_params, tb):
         if src == 'mysql':
             gtidpos = "-1@%s" % gtid
         elif src == 'proxysql':
-            gtidpos = "1@%s" % gtid
+            gtidpos = "%d@%s" % (check_params['shardid'], gtid)
     elif src == 'klustron':
         gtids = getKlustronGTIDs(csr1)
         if gtids is None:
@@ -330,6 +330,7 @@ if __name__ == '__main__':
     parser.add_argument('--checkdebug', help="whether to turn on check operation debug", default=False, action='store_true')
     parser.add_argument('--useasync', help="whether to use asyncio", default=False, action='store_true')
     parser.add_argument('--thread', help="max threads used for comparison", type=int, default=4)
+    parser.add_argument('--shardid', help="shard id for proxysql", type=int, default=1) # temp option
     args = parser.parse_args()
     job_params = {
             "cdc": args.cdc,
@@ -358,7 +359,8 @@ if __name__ == '__main__':
             "src": args.src,
             "dest": args.dest,
             "useasync": args.useasync,
-            "thread": args.thread
+            "thread": args.thread,
+            "shardid": args.shardid
             }
     if args.skipcdc:
         checkProcessNoCDC(job_params, src_params, dest_params, check_params)
