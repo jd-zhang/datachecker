@@ -749,3 +749,71 @@ def cdcDelDumpTable(ipport, metadb, cluster_name, dump_tables, debug=False):
         return True
     else:
         return False
+
+
+def runThreads(thrpairs, debug=False, threshold=10, sleep=1):
+    nowthrs = []
+    while len(thrpairs) > 0:
+        thrpair = thrpairs.pop(0)
+        thr = thrpair[0]
+        info = thrpair[1]
+        while len(nowthrs) >= threshold:
+            time.sleep(sleep)
+            nowthrs = joinThreads(nowthrs)
+        if debug:
+            print(info)
+        nowthrs.append(thr)
+        thr.start()
+    for thr in nowthrs:
+        thr.join()
+
+def joinThreads(thrs):
+    retthrs = []
+    for thr in thrs:
+        thr.join(0)
+        if thr.is_alive():
+            retthrs.append(thr)
+    return retthrs
+
+# job_arg has 3 members:
+# jobpairs: lists of two-item-lists
+# joblock: a lock object used for operating the jobpairs
+# more: means the jobpairs will be added by outside, when more is False, no add any more.
+class ThreadMaintainer(threading.Thread):
+    def __init__(self, job_arg, run_arg):
+        threading.Thread.__init__(self)
+        self.job_arg = job_arg
+        if run_arg is None:
+            self.run_arg = object()
+        else:
+            self.run_arg = run_arg
+    def run(self):
+        threshold = self.run_arg.get("threshold", 10)
+        sleep = self.run_arg.get("sleep", 1)
+        debug = self.run_arg.get("debug", False)
+        jobpairs = self.job_arg["jobpairs"]
+        joblock = self.job_arg["joblock"]
+        nowthrs = []
+        thrpairs = []
+        while self.job_arg['more'] or len(jobpairs) > 0:
+            joblock.acquire()
+            while len(jobpairs) > 0:
+                if debug:
+                    print("fetch new job from outside")
+                thrpairs.append(jobpairs.pop(0))
+            joblock.release()
+            while len(thrpairs) > 0:
+                thrpair = thrpairs.pop(0)
+                thr = thrpair[0]
+                info = thrpair[1]
+                while len(nowthrs) >= threshold:
+                    time.sleep(sleep)
+                    nowthrs = joinThreads(nowthrs)
+                if debug:
+                    print(info)
+                    print("run new job")
+                nowthrs.append(thr)
+                thr.start()
+            time.sleep(sleep)
+        for thr in nowthrs:
+            thr.join()

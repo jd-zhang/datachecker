@@ -41,20 +41,28 @@ def checkProcess(job_params, srcparams, destparams, debug_params, src, dest, use
         return False
     dump_tables = job_params['dump_tables']
     srcdb = srcparams['db']
-    thrs = []
     i = 1
+    pairs = []
+    lock = threading.Lock()
+    job_arg = {"jobpairs": pairs, "joblock":lock, "more":True}
+    run_arg = {"debug": debug_params['checkdebug'], "sleep": 1, "threshold":2}
+    maintainer = ThreadMaintainer(job_arg, run_arg)
+    maintainer.start()
     for tb in tbs:
         if tb == 'kunlun_cdc_dump_state':
             continue
         reobj = re.match(dump_tables, '%s.%s' % (srcdb, tb))
         if reobj is not None:
-            print('checking table %s in thread %d' % (tb, i))
             thr = getCompareThread(job_params, srcparams, destparams, debug_params, tb, src, dest, useasync)
-            thrs.append(thr)
-            thr.start()
+            #print('checking table %s in thread %d' % (tb, i))
+            info = 'checking table %s in thread %d' % (tb, i)
+            #print(info)
+            lock.acquire()
+            pairs.append([thr, info])
+            lock.release()
             i = i + 1
-    for thr in thrs:
-        thr.join()
+    job_arg['more'] = False
+    maintainer.join()
 
 def getCompareThread(job_params, srcparams, destparams, debug_params, tb, src, dest, useasync):
     dump_stop_str = 'stop by manual'
@@ -222,12 +230,12 @@ def checkProcessNoCDC(job_params, srcparams, destparams, debug_params, src, dest
         reobj = re.match(dump_tables, '%s.%s' % (srcdb, tb))
         if reobj is not None:
             thr = CompareThreadNoCDC(srcparams, destparams, debug, src, tb, useasync)
-            print('checking table %s in thread %d' % (tb, i))
-            thrs.append(thr)
-            thr.start()
+            info = 'checking table %s in thread %d' % (tb, i)
+            #print(info)
+            thrs.append([thr,info])
+            #thr.start()
             i = i + 1
-    for thr in thrs:
-        thr.join()
+    runThreads(thrs, debug, 2, 1)
 
 class CompareThreadNoCDC(threading.Thread):
     def __init__(self, srcparams, destparams, debug, src, tb, useasync):
@@ -288,7 +296,8 @@ def doCompareTable(csr1, csr2, src, tb, useasync, debug):
         ret = compareTableCursorMT(csr1, csr2, tb, colist, debug, orderby)
     #ret = compareTableCursorUsingDiff(csr1, csr2, tb, colist, debug, orderby)
     if ret:
-        print('finish checking table %s' % tb)
+        if debug:
+            print('finish checking table %s' % tb)
         return True
     else:
         print('fail to check table %s' % tb)
