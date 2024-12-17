@@ -81,7 +81,8 @@ def getCompareThread(job_params, srcparams, destparams, debug_params, tb, src, d
         time.sleep(20)
     # stop dump if it is running
     if dump_st0 != dump_stop_str:
-        print("stop dump job")
+        if debug:
+            print("stop dump job")
         ret = cdcStopDumpJob(worker, job_params['metadbs'],
             job_params['job_name'], job_params['dump_tables'], cdcdebug)
         if debug:
