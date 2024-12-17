@@ -15,11 +15,15 @@ from util import *
 # if dump_state is running and dispatch state is 'stop by manual', first startDispatchWrite, then sleep, and then start from stop_dump_job.
 # the case of dump_state=='stop by manual' and dispatch_sate=='stop by manual' does not exist?
 
-def checkProcess(job_params, srcparams, destparams, src, dest, useasync, debug=False):
-    if debug:
+def checkProcess(job_params, srcparams, destparams, debug_params, src, dest, useasync):
+    if debug_params['alldebug']:
+        debug_params['cdcdebug'] = True
+        debug_params['checkdebug'] = True
+    if debug_params['checkdebug']:
         print("check with cdc")
         print("from %s to %s" % (src, dest))
         print("job_params:\n%s" % str(job_params))
+        print("debug_params:\n%s" % str(debug_params))
         print("src: %s, params:\n%s" % (src, str(srcparams)))
         print("dest: %s, params:\n%s" % (dest, str(destparams)))
     conn1 = getMySQLConnUsingParams(srcparams)
@@ -30,7 +34,7 @@ def checkProcess(job_params, srcparams, destparams, src, dest, useasync, debug=F
     tbs=getTableNamesCursor(csr1)
     csr1.close()
     conn1.close()
-    if debug:
+    if debug_params['checkdebug']:
         print("found tables:%s" % str(tbs))
     if tbs is None:
         print('can not get table list')
@@ -45,22 +49,24 @@ def checkProcess(job_params, srcparams, destparams, src, dest, useasync, debug=F
         reobj = re.match(dump_tables, '%s.%s' % (srcdb, tb))
         if reobj is not None:
             print('checking table %s in thread %d' % (tb, i))
-            thr = getCompareThread(job_params, srcparams, destparams, tb, src, dest, useasync, debug)
+            thr = getCompareThread(job_params, srcparams, destparams, debug_params, tb, src, dest, useasync)
             thrs.append(thr)
             thr.start()
             i = i + 1
     for thr in thrs:
         thr.join()
 
-def getCompareThread(job_params, srcparams, destparams, tb, src, dest, useasync, debug):
+def getCompareThread(job_params, srcparams, destparams, debug_params, tb, src, dest, useasync):
     dump_stop_str = 'stop by manual'
     dispatch_stop_str = 'stop by manual'
-    worker = getCDCPrimary(job_params['cdc'], debug)
+    cdcdebug = debug_params['cdcdebug']
+    debug = debug_params['checkdebug']
+    worker = getCDCPrimary(job_params['cdc'], cdcdebug)
     if worker is None:
         print("No primary for cdc nodes, quit")
         return None
     r = cdcGetJobState(worker, job_params['metadbs'],
-            job_params['job_name'], job_params['dump_tables'], debug)
+            job_params['job_name'], job_params['dump_tables'], cdcdebug)
     if r is None or r['error_code'] != '0':
         print('cdcGetJobState error!')
         return False
@@ -69,7 +75,7 @@ def getCompareThread(job_params, srcparams, destparams, tb, src, dest, useasync,
     # make it run if dispatch write is stopped.
     if dispatch_st0 == dispatch_stop_str:
         ret = cdcStartDispatchWrite(worker, job_params['metadbs'],
-            job_params['job_name'], job_params['dump_tables'],  debug)
+            job_params['job_name'], job_params['dump_tables'],  cdcdebug)
         if debug:
             print("start dispatch write at %s : %s" % (str(time.ctime()), str(ret)))
         time.sleep(20)
@@ -77,7 +83,7 @@ def getCompareThread(job_params, srcparams, destparams, tb, src, dest, useasync,
     if dump_st0 != dump_stop_str:
         print("stop dump job")
         ret = cdcStopDumpJob(worker, job_params['metadbs'],
-            job_params['job_name'], job_params['dump_tables'], debug)
+            job_params['job_name'], job_params['dump_tables'], cdcdebug)
         if debug:
             print("stop dump job at %s : %s" % (str(time.ctime()), str(ret)))
     # always stop 20 for seconds, during debug mode.
@@ -87,7 +93,7 @@ def getCompareThread(job_params, srcparams, destparams, tb, src, dest, useasync,
     #    time.sleep(5)
     print("wait for dump job to stop ...")
     waitForStopDump(worker, job_params['metadbs'],
-            job_params['job_name'], job_params['dump_tables'], debug)
+            job_params['job_name'], job_params['dump_tables'], cdcdebug)
     #if debug:
     #    sec=50
     #    print("sleep %d seconds: " % sec)
@@ -128,12 +134,12 @@ def getCompareThread(job_params, srcparams, destparams, tb, src, dest, useasync,
         print("gtidpos:"+gtidpos)
     print("stop gtids pos")
     ret = cdcStopGtidsPos(worker, job_params['metadbs'],
-            job_params['job_name'], job_params['dump_tables'],  gtidpos, debug)
+            job_params['job_name'], job_params['dump_tables'],  gtidpos, cdcdebug)
     if debug:
         print("set stop gtids pos at %s : %s" % (str(time.ctime()), str(ret)))
     print("wait for dispatch write job to stop ...")
     waitForGTIDPos(worker, job_params['metadbs'],
-            job_params['job_name'], job_params['dump_tables'], debug)
+            job_params['job_name'], job_params['dump_tables'], cdcdebug)
     conn2 = getMySQLConnUsingParams(destparams)
     if conn2 is None:
         print('can not connect to dest database')
@@ -149,7 +155,7 @@ def getCompareThread(job_params, srcparams, destparams, tb, src, dest, useasync,
         pass
     print("start dispatch write job")
     ret = cdcStartDispatchWrite(worker, job_params['metadbs'],
-            job_params['job_name'], job_params['dump_tables'],  debug)
+            job_params['job_name'], job_params['dump_tables'],  cdcdebug)
     if debug:
         print("start dispatch write at %s : %s" % (str(time.ctime()), str(ret)))
     thr = CompareThread(conn1, csr1, conn2, csr2, src, tb, useasync, debug)
@@ -178,11 +184,16 @@ class CompareThread(threading.Thread):
         closeConnection(self.conn1)
         closeConnection(self.conn2)
 
-def checkProcessNoCDC(job_params, srcparams, destparams, src, dest, useasync, debug=False):
+def checkProcessNoCDC(job_params, srcparams, destparams, debug_params, src, dest, useasync):
+    if debug_params['alldebug']:
+        debug_params['cdcdebug'] = True
+        debug_params['checkdebug'] = True
+    debug = debug_params['checkdebug']
     if debug:
         print("check without cdc")
         print("from %s to %s" % (src, dest))
         print("job_params:\n%s" % str(job_params))
+        print("debug_params:\n%s" % str(debug_params))
         print("src: %s, params:\n%s" % (src, str(srcparams)))
         print("dest: %s, params:\n%s" % (dest, str(destparams)))
     conn1 = getMySQLConnUsingParams(srcparams)
@@ -208,7 +219,7 @@ def checkProcessNoCDC(job_params, srcparams, destparams, src, dest, useasync, de
         reobj = re.match(dump_tables, '%s.%s' % (srcdb, tb))
         if reobj is not None:
             print('checking table %s in thread %d' % (tb, i))
-            thr = CompareThreadNoCDC(srcparams, destparams, src, tb, useasync, debug)
+            thr = CompareThreadNoCDC(srcparams, destparams, debug, src, tb, useasync)
             thrs.append(thr)
             thr.start()
             i = i + 1
@@ -216,7 +227,7 @@ def checkProcessNoCDC(job_params, srcparams, destparams, src, dest, useasync, de
         thr.join()
 
 class CompareThreadNoCDC(threading.Thread):
-    def __init__(self, srcparams, destparams, src, tb, useasync, debug):
+    def __init__(self, srcparams, destparams, debug, src, tb, useasync):
         threading.Thread.__init__(self)
         self.srcparams = srcparams
         self.destparams = destparams
@@ -261,7 +272,7 @@ def getOrderBy(csr, tbname, cols, src, debug):
     else:
         return ",".join(cols)
 
-def doCompareTable(csr1, csr2, src, tb, useasync, debug=False):
+def doCompareTable(csr1, csr2, src, tb, useasync, debug):
     cols = getColNamesCursor(csr1,  tb)
     orderby = getOrderBy(csr1, tb, cols, src, debug)
     if cols is None:
@@ -303,7 +314,9 @@ if __name__ == '__main__':
     parser.add_argument('--src', type=str, help="source", required=True, choices=["mysql", "proxysql", "klustron"])
     parser.add_argument('--dest', type=str, help="destination", required=True, choices=["mysql", "proxysql", "klustron"])
     parser.add_argument('--skipcdc', help="whether to skip cdc", default=False, action='store_true')
-    parser.add_argument('--debug', help="whether to turn on debug", default=False, action='store_true')
+    parser.add_argument('--debug', help="whether to turn on all debug", default=False, action='store_true')
+    parser.add_argument('--cdcdebug', help="whether to turn on cdc operation debug", default=False, action='store_true')
+    parser.add_argument('--checkdebug', help="whether to turn on check operation debug", default=False, action='store_true')
     parser.add_argument('--useasync', help="whether to use asyncio", default=False, action='store_true')
     args = parser.parse_args()
     job_params = {
@@ -326,8 +339,13 @@ if __name__ == '__main__':
             "password": args.dest_pass,
             "db": args.dest_db
             }
+    debug_params = {
+            "alldebug": args.debug,
+            "cdcdebug": args.cdcdebug,
+            "checkdebug": args.checkdebug
+            }
     if args.skipcdc:
-        checkProcessNoCDC(job_params, src_params, dest_params, args.src, args.dest, args.useasync, args.debug)
+        checkProcessNoCDC(job_params, src_params, dest_params, debug_params, args.src, args.dest, args.useasync)
     else:
-        checkProcess(job_params, src_params, dest_params, args.src, args.dest, args.useasync, args.debug)
+        checkProcess(job_params, src_params, dest_params, debug_params, args.src, args.dest, args.useasync)
 
