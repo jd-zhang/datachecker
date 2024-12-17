@@ -338,7 +338,7 @@ def compareTableCursorAsync(csr1, csr2, table_name, colist, debug=False, orderby
         #t2 = time.time()
         if not foundDiff:
             print("\n(table:%s) records are same" % table_name)
-        if showTime:
+        if showTime and debug:
             print("(table:%s) fetch time: %s" % (table_name,str(fetchtime)))
             print("(table:%s) fetch time 1: %s" % (table_name,str(ftime1)))
             print("(table:%s) fetch time 2: %s" % (table_name,str(ftime2)))
@@ -437,7 +437,7 @@ def compareTableCursorMT(csr1, csr2, table_name, colist, debug=False, orderby=No
                 break
         if not foundDiff:
             print("\n(table:%s) records are same" % table_name)
-        if showTime:
+        if showTime and debug:
             print("(table:%s) fetch time: %s" % (table_name,str(fetchtime)))
             print("(table:%s) fetch time 1: %s" % (table_name,str(ftime1)))
             print("(table:%s) fetch time 2: %s" % (table_name,str(ftime2)))
