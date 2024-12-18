@@ -44,7 +44,7 @@ def getMySQLConn(host, port, user, password, dbname):
     return conn
 
 def clearCursorRecs(cur):
-    fetchCount = 10000
+    fetchCount = 50000
     try:
         while True:
             unused = cur.fetchmany(fetchCount)
@@ -70,7 +70,7 @@ def closeConnection(conn):
         pass
 
 async def clearCursorRecsAsync(cur):
-    fetchCount = 10000
+    fetchCount = 50000
     try:
         while True:
             unused = cur.fetchmany(fetchCount)
@@ -269,7 +269,7 @@ async def clearTwoCursorsAsync(csr1, csr2):
 
 # Return True if compare successfully, and False if not compared.
 def compareTableCursorAsync(csr1, csr2, table_name, colist, debug=False, orderby=None):
-    fetchCount = 2000
+    fetchCount = 50000
     showTime = True
     showProcess = True
     try:
@@ -278,7 +278,7 @@ def compareTableCursorAsync(csr1, csr2, table_name, colist, debug=False, orderby
         csr2.execute(countquery)
         rows1 = csr1.fetchall()[0][0]
         rows2 = csr2.fetchall()[0][0]
-        print("Checking table %s, records in source:%d, records in target:%d" % (table_name, rows1, rows2))
+        print("[%s] Checking table %s, records in source:%d, records in target:%d" % (time.ctime(), table_name, rows1, rows2))
         if orderby is None:
             orderby = colist
         query = "select %s from %s order by %s" % (colist, table_name, orderby)
@@ -317,18 +317,18 @@ def compareTableCursorAsync(csr1, csr2, table_name, colist, debug=False, orderby
                 rec1 = rows1[i]
                 rec2 = rows2[i]
                 if rec1 != rec2:
-                    print("(table:%s) the record in source is %s, but the record in target is %s" % (table_name, str(rec1), str(rec2)))
+                    print("[%s] (table:%s) the record in source is %s, but the record in target is %s" % (time.ctime(), table_name, str(rec1), str(rec2)))
                     foundDiff = True
                     break
                 i = i + 1
             if not foundDiff:
                 if i < len(rows1):
                     rec1 = rows1[i]
-                    print("(table:%s) source has record %s, but target does not have it !" % (table_name, str(rec1)))
+                    print("[%s] (table:%s) source has record %s, but target does not have it !" % (time.ctime(), table_name, str(rec1)))
                     foundDiff = True
                 elif i < len(rows2):
                     rec2 = rows2[i]
-                    print("(table:%s) target has record %s, but source does not have it !" % (table_name, str(rec2)))
+                    print("[%s] (table:%s) target has record %s, but source does not have it !" % (time.ctime(), table_name, str(rec2)))
                     foundDiff = True
             if len(rows1) < fetchCount:
                 done1 = True
@@ -343,7 +343,7 @@ def compareTableCursorAsync(csr1, csr2, table_name, colist, debug=False, orderby
         #loop.run_until_complete(clearTwoCursorsAsync(csr1, csr2))
         #t2 = time.time()
         if not foundDiff:
-            print("(table:%s) records are same" % table_name)
+            print("[%s] (table:%s) records are same" % (time.ctime(), table_name))
         if showTime and debug:
             print("(table:%s) fetch time: %s" % (table_name,str(fetchtime)))
             print("(table:%s) fetch time 1: %s" % (table_name,str(ftime1)))
@@ -372,7 +372,7 @@ class FetchThread(threading.Thread):
 
 # Return True if compare successfully, and False if not compared.
 def compareTableCursorMT(csr1, csr2, table_name, colist, debug=False, orderby=None):
-    fetchCount = 2000
+    fetchCount = 50000
     showTime = True
     showProcess = True
     try:
