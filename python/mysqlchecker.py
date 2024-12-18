@@ -183,8 +183,10 @@ def getCompareThread(job_params, srcparams, destparams, check_params, tb):
 
 def compareFunc(conn1, csr1, conn2, csr2, src, tb, useasync, debug, info):
     if useasync:
-        new_loop = asyncio.new_event_loop()
-        asyncio.set_event_loop(new_loop)
+        loop = asyncio.get_event_loop()
+        if loop is None:
+            loop = asyncio.new_event_loop()
+            asyncio.set_event_loop(loop)
     if debug:
         print(info)
     ret = doCompareTable(csr1, csr2, src, tb, useasync, debug)
@@ -284,15 +286,15 @@ class CompareThreadNoCDC(threading.Thread):
         self.useasync = useasync
     def run(self):
         if self.useasync:
-            new_loop = asyncio.new_event_loop()
-            asyncio.set_event_loop(new_loop)
+            loop = asyncio.get_event_loop()
+            if loop is None:
+                loop = asyncio.new_event_loop()
+                asyncio.set_event_loop(loop)
         conn1 = getMySQLConnUsingParams(self.srcparams)
         csr1 = conn1.cursor()
         conn2 = getMySQLConnUsingParams(self.destparams)
         csr2 = conn2.cursor()
         doCompareTable(csr1, csr2, self.src, self.tb, self.useasync, self.debug)
-        if self.useasync:
-            new_loop.close()
         closeCursor(csr1)
         closeCursor(csr2)
         closeConnection(conn1)
