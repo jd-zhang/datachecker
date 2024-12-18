@@ -5,6 +5,7 @@ import argparse
 import re
 import threading
 import asyncio
+from concurrent.futures import ThreadPoolExecutor
 
 from util import *
 
@@ -47,27 +48,23 @@ def checkProcess(job_params, srcparams, destparams, check_params):
     if check_params['src'] == 'proxysql':
         job_params['shardid'] = getProxySQLShardId(job_params['metadbs'], job_params['job_name'], check_params['checkdebug'])
     i = 1
-    pairs = []
-    lock = threading.Lock()
-    job_arg = {"jobpairs": pairs, "joblock":lock, "more":True}
-    run_arg = {"debug": check_params['checkdebug'], "sleep": 1, "threshold":check_params['thread']}
-    maintainer = ThreadMaintainer(job_arg, run_arg)
-    maintainer.start()
+    tasks = []
+    executor = ThreadPoolExecutor(max_workers = check_params['thread'])
     for tb in tbs:
         if tb == 'kunlun_cdc_dump_state':
             continue
         reobj = re.match(dump_tables, '%s.%s' % (srcdb, tb))
         if reobj is not None:
-            thr = getCompareThread(job_params, srcparams, destparams, check_params, tb)
+            prearg = getCompareThread(job_params, srcparams, destparams, check_params, tb)
             #print('checking table %s in thread %d' % (tb, i))
             info = 'checking table %s in thread %d' % (tb, i)
             #print(info)
-            lock.acquire()
-            pairs.append([thr, info])
-            lock.release()
+            curt = executor.submit(compareFunc, *prearg, check_params['src'], tb, check_params['useasync'], check_params['checkdebug'], info)
+            tasks.append(curt)
             i = i + 1
-    job_arg['more'] = False
-    maintainer.join()
+    for task in tasks:
+        task.result()
+    executor.shutdown()
 
 def getCompareThread(job_params, srcparams, destparams, check_params, tb):
     dump_stop_str = 'stop by manual'
@@ -76,7 +73,6 @@ def getCompareThread(job_params, srcparams, destparams, check_params, tb):
     debug = check_params['checkdebug']
     src = check_params['src']
     dest = check_params['dest']
-    useasync = check_params['useasync']
     worker = getCDCPrimary(job_params['cdc'], cdcdebug)
     if worker is None:
         print("No primary for cdc nodes, quit")
@@ -181,8 +177,24 @@ def getCompareThread(job_params, srcparams, destparams, check_params, tb):
             job_params['job_name'], job_params['dump_tables'],  cdcdebug)
     if debug:
         print("start dispatch write at %s : %s" % (str(time.ctime()), str(ret)))
-    thr = CompareThread(conn1, csr1, conn2, csr2, src, tb, useasync, debug)
-    return thr
+    #thr = CompareThread(conn1, csr1, conn2, csr2, src, tb, useasync, debug)
+    #return thr
+    return (conn1, csr1, conn2, csr2)
+
+def compareFunc(conn1, csr1, conn2, csr2, src, tb, useasync, debug, info):
+    if useasync:
+        new_loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(new_loop)
+    if debug:
+        print(info)
+    ret = doCompareTable(csr1, csr2, src, tb, useasync, debug)
+    if useasync:
+        new_loop.close()
+    closeCursor(csr1)
+    closeCursor(csr2)
+    closeConnection(conn1)
+    closeConnection(conn2)
+    return ret
 
 class CompareThread(threading.Thread):
     def __init__(self, conn1, csr1, conn2, csr2, src, tb, useasync, debug):
