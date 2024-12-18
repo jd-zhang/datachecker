@@ -44,8 +44,8 @@ def checkProcess(job_params, srcparams, destparams, check_params):
         return False
     dump_tables = job_params['dump_tables']
     srcdb = srcparams['db']
-    if check_params['src'] == proxysql:
-        job_params['shardid'] = getProxySQLShardId(job_params['metadbs'], job_params['job_name'])
+    if check_params['src'] == 'proxysql':
+        job_params['shardid'] = getProxySQLShardId(job_params['metadbs'], job_params['job_name'], check_params['checkdebug'])
     i = 1
     pairs = []
     lock = threading.Lock()
