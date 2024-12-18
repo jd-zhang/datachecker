@@ -534,13 +534,15 @@ def getMySQLGTID(cur):
         pass
     return None
 
-def get_master_conn(metaseeds, user, password):
+def get_master_conn(metaseeds, user, password, debug=False):
     for addr in metaseeds.split(','):
         parts = addr.split(':')
         host = parts[0]
         port = 3306
         if len(parts) > 1:
             port = int(parts[1])
+        if debug:
+            print("check %s:%d" % (host, port))
         mysql_conn_params = get_mysql_conn_params(host, port, user, password, 'Kunlun_Metadata_DB')
         conn = None
         csr = None
@@ -556,21 +558,26 @@ def get_master_conn(metaseeds, user, password):
                 conn = None
                 continue
             else:
-                print("%s:%s is master" % (host, str(port)))
+                if debug:
+                    print("%s:%s is master" % (host, str(port)))
                 csr.close()
                 return conn
         except mysql.connector.errors.Error as err:
             if conn is not None:
                 conn.close()
+            if debug:
+                print("error:"+str(err))
             continue
     return None
 
-def getProxySQLShardId(metaseeds, cluster_name):
+def getProxySQLShardId(metaseeds, cluster_name, debug=False):
     conn = None
     try:
-        conn = get_master_conn(metaseeds, 'pgx', 'pgx_pwd')
+        conn = get_master_conn(metaseeds, 'pgx', 'pgx_pwd', debug)
         cur = conn.cursor()
         query = "select a.id from shards a, db_clusters b where a.db_cluster_id=b.id and b.name='%s' limit 1" % cluster_name
+        if debug:
+            print("get shard id query: "+query)
         cur.execute(query)
         row = cur.fetchone()
         ret = None
@@ -582,6 +589,8 @@ def getProxySQLShardId(metaseeds, cluster_name):
     except mysql.connector.errors.Error as err:
         if conn is not None:
             conn.close()
+        if debug:
+            print("error: "+str(err))
         pass
     return None
 

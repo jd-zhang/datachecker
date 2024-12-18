@@ -44,6 +44,8 @@ def checkProcess(job_params, srcparams, destparams, check_params):
         return False
     dump_tables = job_params['dump_tables']
     srcdb = srcparams['db']
+    if check_params['src'] == proxysql:
+        job_params['shardid'] = getProxySQLShardId(job_params['metadbs'], job_params['job_name'])
     i = 1
     pairs = []
     lock = threading.Lock()
@@ -134,7 +136,7 @@ def getCompareThread(job_params, srcparams, destparams, check_params, tb):
         if src == 'mysql':
             gtidpos = "-1@%s" % gtid
         elif src == 'proxysql':
-            sid = getProxySQLShardId(job_params['metadbs'], job_params['job_name'])
+            sid = job_params['shardid']
             if sid is None:
                 print('can not get proxysql shard id')
                 return False
