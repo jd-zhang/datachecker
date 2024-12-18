@@ -237,8 +237,9 @@ def checkProcessNoCDC(job_params, srcparams, destparams, check_params):
     if tbs is None:
         print('can not get table list')
         return False
-    thrs = []
     i = 1
+    tasks = []
+    executor = ThreadPoolExecutor(max_workers = check_params['thread'])
     dump_tables = job_params['dump_tables']
     srcdb = srcparams['db']
     for tb in tbs:
@@ -246,13 +247,31 @@ def checkProcessNoCDC(job_params, srcparams, destparams, check_params):
             continue
         reobj = re.match(dump_tables, '%s.%s' % (srcdb, tb))
         if reobj is not None:
-            thr = CompareThreadNoCDC(srcparams, destparams, debug, src, tb, useasync)
             info = 'checking table %s in thread %d' % (tb, i)
-            #print(info)
-            thrs.append([thr,info])
-            #thr.start()
+            executor.submit(compareFuncNoCDC, srcparams, destparams, debug, src, tb, useasync, info)
             i = i + 1
-    runThreads(thrs, debug, check_params['thread'], 1)
+    for task in tasks:
+        task.result()
+    executor.shutdown()
+    #runThreads(thrs, debug, check_params['thread'], 1)
+
+def compareFuncNoCDC(srcparams, destparams, debug, src, tb, useasync, info):
+        if useasync:
+            new_loop = asyncio.new_event_loop()
+            asyncio.set_event_loop(new_loop)
+        conn1 = getMySQLConnUsingParams(srcparams)
+        csr1 = conn1.cursor()
+        conn2 = getMySQLConnUsingParams(destparams)
+        csr2 = conn2.cursor()
+        if debug:
+            print(info)
+        doCompareTable(csr1, csr2, src, tb, useasync, debug)
+        if useasync:
+            new_loop.close()
+        closeCursor(csr1)
+        closeCursor(csr2)
+        closeConnection(conn1)
+        closeConnection(conn2)
 
 class CompareThreadNoCDC(threading.Thread):
     def __init__(self, srcparams, destparams, debug, src, tb, useasync):
