@@ -38,11 +38,11 @@ def checkProcess(job_params, srcparams, destparams, check_params):
     tbs=getTableNamesCursor(csr1)
     csr1.close()
     conn1.close()
-    if check_params['checkdebug']:
-        print("found tables:%s" % str(tbs))
     if tbs is None:
         print('can not get table list')
         return False
+    else:
+        print("found tables:%s" % str(tbs))
     dump_tables = job_params['dump_tables']
     srcdb = srcparams['db']
     if check_params['src'] == 'proxysql':
@@ -232,11 +232,11 @@ def checkProcessNoCDC(job_params, srcparams, destparams, check_params):
     tbs=getTableNamesCursor(csr1)
     csr1.close()
     conn1.close()
-    if debug:
-        print("found tables:%s" % str(tbs))
     if tbs is None:
         print('can not get table list')
         return False
+    else:
+        print("found tables:%s" % str(tbs))
     i = 1
     tasks = []
     executor = ThreadPoolExecutor(max_workers = check_params['thread'])
