@@ -534,6 +534,57 @@ def getMySQLGTID(cur):
         pass
     return None
 
+def get_master_conn(metaseeds, user, password):
+    for addr in metaseeds.split(','):
+        parts = addr.split(':')
+        host = parts[0]
+        port = 3306
+        if len(parts) > 1:
+            port = int(parts[1])
+        mysql_conn_params = get_mysql_conn_params(host, port, user, password, 'Kunlun_Metadata_DB')
+        conn = None
+        csr = None
+        try:
+            conn = mysql.connector.connect(**mysql_conn_params)
+            csr = conn.cursor()
+            csr.execute("select @@super_read_only")
+            row = csr.fetchone()
+            if row is None or int(row[0]) == 1:
+                csr.close()
+                csr = None
+                conn.close()
+                conn = None
+                continue
+            else:
+                print("%s:%s is master" % (host, str(port)))
+                csr.close()
+                return conn
+        except mysql.connector.errors.Error as err:
+            if conn is not None:
+                conn.close()
+            continue
+    return None
+
+def getProxySQLShardId(metaseeds, cluster_name):
+    conn = None
+    try:
+        conn = get_master_conn(metaseeds, 'pgx', 'pgx_pwd')
+        cur = conn.cursor()
+        query = "select a.id from shards a, db_clusters b where a.db_cluster_id=b.id and b.name='%s' limit 1" % cluster_name
+        cur.execute(query)
+        row = cur.fetchone()
+        ret = None
+        if row is not None:
+            ret = row[0]
+        cur.close()
+        conn.close()
+        return ret
+    except mysql.connector.errors.Error as err:
+        if conn is not None:
+            conn.close()
+        pass
+    return None
+
 # THe cursor should be just created
 # it returns a gtid, and start transaction with consistent snapshot in cursor
 # If there is database error, return None
