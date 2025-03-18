@@ -1,0 +1,25 @@
+<?xml version="1.0"?>
+<project name="DataChecker" default="compile">
+	<property name="includeantruntime" value="false" />
+	<property name="lib.dir" value="lib"/>
+	<path id="project.classpath">
+		<fileset dir="${lib.dir}" includes="**/*.jar" />
+	</path>
+	<target name="show-java-info">
+		<echo message="Java Home: ${java.home}"/>
+		<exec executable="java" outputproperty="java.version.output">
+			<arg value="-version"/>
+		</exec>
+	</target>
+	<target name="compile" depends="makebuilddir">
+		<javac srcdir="src" destdir="build/classes" debug="on" optimize="false">
+			<classpath refid="project.classpath" />
+		</javac>
+	</target>
+	<target name="makebuilddir">
+		<mkdir dir="build/classes" />
+	</target>
+	<target name="clean">
+		<delete dir="build/classes" />
+	</target>
+</project>

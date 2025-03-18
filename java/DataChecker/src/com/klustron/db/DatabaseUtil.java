@@ -1,0 +1,106 @@
+package com.klustron.db;
+
+import java.sql.ResultSet;
+import java.sql.ResultSetMetaData;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+public class DatabaseUtil {
+
+    public static int getRecordCount(Statement st, String table) throws SQLException {
+        try {
+            ResultSet rs = st.executeQuery(String.format("select count(*) from %s",
+                                                         table));
+            rs.next();
+            int res = rs.getInt(1);
+            rs.close();
+            return res;
+        } catch (Exception ex) {
+            // No op
+        }
+        return -1;
+    }
+
+    public static String[] getColumnNameArray(ResultSet rs) {
+        try {
+            ResultSetMetaData rsmeta = rs.getMetaData();
+            int cnt = rsmeta.getColumnCount();
+            String[] ret = new String[rsmeta.getColumnCount()];
+            for (int i = 1; i <= cnt; i++) {
+                ret[i-1] = rsmeta.getColumnName(i);
+            }
+            return ret;
+        } catch (Exception ex) {
+            return null;
+        }
+    }
+
+    public static List<String> getColumnNameList(ResultSet rs) {
+        String[] arr = getColumnNameArray(rs);
+        if (arr == null) {
+            return null;
+        }
+        return Arrays.asList(arr);
+    }
+
+    public static int[] getColumnTypeArray(ResultSet rs) {
+        try {
+            ResultSetMetaData rsmeta = rs.getMetaData();
+            int cnt = rsmeta.getColumnCount();
+            int[] ret = new int[rsmeta.getColumnCount()];
+            for (int i = 1; i <= cnt; i++) {
+                ret[i-1] = rsmeta.getColumnType(i);
+            }
+            return ret;
+        } catch (Exception ex) {
+            return null;
+        }
+    }
+
+    public static List<Integer> getColumnTypeList(ResultSet rs) {
+        int[] arr = getColumnTypeArray(rs);
+        if (arr == null) {
+            return null;
+        }
+        List<Integer> ret = new ArrayList<>();
+        for (int i = 0; i < arr.length; i++) {
+            ret.add(arr[i]);
+        }
+        return ret;
+    }
+
+    public static String[] getColumnTypeNamesArray(ResultSet rs) {
+        try {
+            ResultSetMetaData rsmeta = rs.getMetaData();
+            int cnt = rsmeta.getColumnCount();
+            String[] ret = new String[rsmeta.getColumnCount()];
+            for (int i = 1; i <= cnt; i++) {
+                ret[i-1] = rsmeta.getColumnTypeName(i);
+            }
+            return ret;
+        } catch (Exception ex) {
+            return null;
+        }
+    }
+
+    public static String fixColumnList(List<String> columns, List<String> orderby) {
+        Set<String> orderset = new HashSet<>();
+        List<String> canonList = new ArrayList<>();
+        for (String field: orderby) {
+            orderset.add(field);
+            canonList.add(field);
+        }
+        for (String field: columns) {
+            if (orderset.contains(field)) {
+                continue;
+            }
+            canonList.add(field);
+        }
+        return String.join(",", canonList);
+    }
+}
