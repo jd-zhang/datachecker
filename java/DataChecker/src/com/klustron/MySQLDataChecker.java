@@ -240,7 +240,7 @@ public class MySQLDataChecker {
             if (cnt2 >= 0) {
                 tnum2 += cnt2;
             }
-            if (checkdebug) {
+            if (checkdebug || cnt1 < 0 || cnt2 < 0) {
                 System.out.printf("[%s] records in source:%d, records in target:%d\n", tb, cnt1, cnt2);
             }
             if (cnt1 < 0 || cnt2 < 0) {
