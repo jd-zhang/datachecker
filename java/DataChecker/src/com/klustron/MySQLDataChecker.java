@@ -250,8 +250,10 @@ public class MySQLDataChecker {
             if (res != null) {
                 if (!res.isSame()) {
                     ret = false;
+                    System.out.printf("[%s] %s\n", tb, res.getInfo());
+                } else if (checkdebug) {
+                    System.out.printf("[%s] %s\n", tb, res.getInfo());
                 }
-                System.out.printf("[%s] %s\n", tb, res.getInfo());
             } else {
                 ret = false;
             }
