@@ -10,6 +10,7 @@
 		<exec executable="java" outputproperty="java.version.output">
 			<arg value="-version"/>
 		</exec>
+		<echo message="Javac Version: ${java.version.output}"/>
 	</target>
 	<target name="compile" depends="makebuilddir">
 		<javac srcdir="src" destdir="build/classes" debug="on" optimize="false">
