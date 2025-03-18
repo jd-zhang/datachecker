@@ -15,6 +15,7 @@ import com.klustron.db.MysqlHelper;
 import com.klustron.db.SqlResultComparator;
 
 import net.sourceforge.argparse4j.ArgumentParsers;
+import net.sourceforge.argparse4j.helper.HelpScreenException;
 import net.sourceforge.argparse4j.inf.ArgumentParser;
 import net.sourceforge.argparse4j.inf.ArgumentParserException;
 import net.sourceforge.argparse4j.inf.Namespace;
@@ -271,7 +272,7 @@ public class MySQLDataChecker {
 
     public static Namespace parseArgs(String prog, String[] args) throws ArgumentParserException{
         ArgumentParser parser = ArgumentParsers.newFor(prog)
-                .build().description("Specify the arguments.");
+                .build().description("Specify the arguments.").defaultHelp(true);
         parser.addArgument("--cdc").help("cdc addresses").setDefault("192.168.0.16:18001");
         parser.addArgument("--metadbs").help("meta addresses").setDefault("192.168.0.16:3306");
         parser.addArgument("--job_name").help("job name").setDefault("mysql");
@@ -307,6 +308,8 @@ public class MySQLDataChecker {
             // System.out.println(res);
             compareTablesNoCDC(res);
             // compareTablesNoCDCDump(res);
+        } catch(HelpScreenException he) {
+            // No op
         } catch (Exception e) {
             e.printStackTrace();
             System.exit(1);
