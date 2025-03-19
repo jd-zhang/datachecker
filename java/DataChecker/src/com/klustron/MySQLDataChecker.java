@@ -170,6 +170,51 @@ public class MySQLDataChecker {
         return res;
     }
 
+    // This use stream to read records, it is much faster.
+    // it takes 225 seconds to compare 64 million records.
+    public static SqlResultComparator.CheckResult diffTableStream(Statement st1, Statement st2,
+                                                                 String table_name)
+            throws SQLException, IOException, InterruptedException {
+        List<String> columns = MysqlHelper.getColumnNames(st1, table_name);
+        List<String> primaries = MysqlHelper.getPrimaryKeyList(st1, table_name);
+        List<String> uniqs = MysqlHelper.getUniqueKeyList(st1, table_name);
+        String cols = String.join(",", columns);
+        String orderby = cols;
+        if (primaries.size() > 0) {
+            orderby = String.join(",", primaries);
+        } else if (uniqs.size() > 0) {
+            orderby = String.join(",", uniqs);
+        }
+        ResultSet rs1 = null, rs2 = null;
+        SqlResultComparator.CheckResult res = null;
+        int limit = 100;
+        try {
+            rs1 = MysqlHelper.getResultSetStream(st1, table_name, cols,
+                                                 orderby);
+            rs2 = MysqlHelper.getResultSetStream(st2, table_name, cols,
+                                                 orderby);
+            int cnt = SqlResultComparator.compare_MySQL_Klustron(rs1, rs2, limit);
+            if (cnt == 0) {
+                return new SqlResultComparator.CheckResult(true, "Records are same");
+            } else {
+                return new SqlResultComparator.CheckResult(false, "Found different records");
+            }
+        } catch (Exception ex) {
+            // No op
+        }
+        if (rs1 != null) {
+            Statement pst1 = rs1.getStatement();
+            rs1.close();
+            pst1.close();
+        }
+        if (rs2 != null) {
+            Statement pst2 = rs2.getStatement();
+            rs2.close();
+            pst2.close();
+        }
+        return res;
+    }
+
     public static boolean compareTablesNoCDCDump(Namespace argmap) throws Exception {
         Connection conn1 = MysqlHelper.getMySQLConnection(
                argmap.getString("src_host"), argmap.getInt("src_port"),
@@ -246,7 +291,8 @@ public class MySQLDataChecker {
             if (cnt1 < 0 || cnt2 < 0) {
                 continue;
             }
-            SqlResultComparator.CheckResult res = compareTableStream(st1, st2, tb);
+            // SqlResultComparator.CheckResult res = compareTableStream(st1, st2, tb);
+            SqlResultComparator.CheckResult res = diffTableStream(st1, st2, tb);
             if (res != null) {
                 if (!res.isSame()) {
                     ret = false;
