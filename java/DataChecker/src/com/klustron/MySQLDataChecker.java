@@ -195,9 +195,9 @@ public class MySQLDataChecker {
                                                  orderby);
             int cnt = SqlResultComparator.compare_MySQL_Klustron(rs1, rs2, limit);
             if (cnt == 0) {
-                return new SqlResultComparator.CheckResult(true, "Records are same");
+                res = new SqlResultComparator.CheckResult(true, "Records are same");
             } else {
-                return new SqlResultComparator.CheckResult(false, "Found different records");
+                res = new SqlResultComparator.CheckResult(false, "Found different records");
             }
         } catch (Exception ex) {
             // No op
