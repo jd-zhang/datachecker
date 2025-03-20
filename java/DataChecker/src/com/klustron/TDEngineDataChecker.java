@@ -12,7 +12,7 @@ import java.util.List;
 import com.klustron.db.DatabaseUtil;
 import com.klustron.db.MysqlHelper;
 import com.klustron.db.SqlResultComparator;
-import com.klustron.db.TDEngineHelper;
+import com.klustron.db.TDEngineHelperV2;
 
 import net.sourceforge.argparse4j.ArgumentParsers;
 import net.sourceforge.argparse4j.inf.ArgumentParser;
@@ -27,7 +27,7 @@ public class TDEngineDataChecker {
         Statement st1, Statement st2, String table_name, String start, String end)
             throws SQLException, IOException, InterruptedException {
         Connection conn1 = st1.getConnection();
-        List<String> colnames1 = TDEngineHelper.getColumnNames(conn1, table_name);
+        List<String> colnames1 = TDEngineHelperV2.getColumnNames(conn1, table_name);
         String fcol = colnames1.get(0);
         String collist = String.join(",", colnames1);
         String sqlstr = String.format("select %s from %s where %s >= '%s' and %s <= '%s' order by %s",
@@ -52,7 +52,7 @@ public class TDEngineDataChecker {
 
      // Using stream is much faster than without using stream.
     public static boolean compareTablesNoCDC_TDEngineToKlustron(Namespace argmap) throws Exception {
-        Connection conn1 = TDEngineHelper.getTDEngineConnection(
+        Connection conn1 = TDEngineHelperV2.getTDEngineConnection(
                argmap.getString("src_host"), argmap.getInt("src_port"),
                argmap.getString("src_user"), argmap.getString("src_pass"),
                argmap.getString("src_db"));
@@ -62,7 +62,7 @@ public class TDEngineDataChecker {
                argmap.getString("dest_db"));
         Statement st1 = conn1.createStatement();
         Statement st2 = conn2.createStatement();
-        List<String> tables = TDEngineHelper.getSTableNames(conn1);
+        List<String> tables = TDEngineHelperV2.getSTableNames(conn1);
         boolean ret = true;
         long tt1 = System.currentTimeMillis();
         for (String tb : tables) {
@@ -96,7 +96,7 @@ public class TDEngineDataChecker {
                argmap.getString("src_host"), argmap.getInt("src_port"),
                argmap.getString("src_user"), argmap.getString("src_pass"),
                argmap.getString("src_db"));
-        Connection conn2 = TDEngineHelper.getTDEngineConnection(
+        Connection conn2 = TDEngineHelperV2.getTDEngineConnection(
                argmap.getString("dest_host"), argmap.getInt("dest_port"),
                argmap.getString("dest_user"), argmap.getString("dest_pass"),
                argmap.getString("dest_db"));

@@ -13,7 +13,7 @@ import java.util.Properties;
 
 import com.taosdata.jdbc.TSDBDriver;
 
-public class TDEngineHelper {
+public class TDEngineHelperV2 {
     static {
         try {
             Class.forName("com.taosdata.jdbc.TSDBDriver");
@@ -55,9 +55,9 @@ public class TDEngineHelper {
         return res;
     }
 
-    public static Map<String, String> getColumnTypeMap(Connection conn, String tablename) throws SQLException {
+    public static Map<String, String> getColumnTypeMap(Connection conn, String tbname) throws SQLException {
         Statement st = conn.createStatement();
-        String sql = String.format("describe %s", tablename);
+        String sql = String.format("describe %s", tbname);
         ResultSet rs = st.executeQuery(sql);
         Map<String, String> res = new HashMap<>();
         while (rs.next()) {
@@ -69,13 +69,42 @@ public class TDEngineHelper {
     }
 
 
-    public static List<String> getColumnNames(Connection conn, String tablename) throws SQLException {
+    public static List<String> getColumnNames(Connection conn, String tbname) throws SQLException {
         Statement st = conn.createStatement();
-        String sql = String.format("describe %s", tablename);
+        String sql = String.format("describe %s", tbname);
         ResultSet rs = st.executeQuery(sql);
         List<String> res = new ArrayList<>();
         while (rs.next()) {
             res.add(rs.getString(1));
+        }
+        rs.close();
+        st.close();
+        return res;
+    }
+
+    public static List<String> getTagColumnNames(Connection conn, String tbname) throws SQLException {
+        Statement st = conn.createStatement();
+        String sql = String.format("describe %s", tbname);
+        ResultSet rs = st.executeQuery(sql);
+        List<String> res = new ArrayList<>();
+        while (rs.next()) {
+            String note = rs.getString(4);
+            if (note != null && note.equalsIgnoreCase("TAG")) {
+                res.add(rs.getString(1));
+            }
+        }
+        rs.close();
+        st.close();
+        return res;
+    }
+
+    public static List<String> getSubTableNamesUsingPrefix(Connection conn, String prefix) throws SQLException {
+        Statement st = conn.createStatement();
+        String sql = String.format("show tables like '%s%%'", prefix);
+        ResultSet rs = st.executeQuery(sql);
+        List<String> res = new ArrayList<>();
+        while (rs.next()) {
+             res.add(rs.getString(1));
         }
         rs.close();
         st.close();
