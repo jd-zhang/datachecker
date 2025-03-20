@@ -136,7 +136,7 @@ public class TestTDEngine1 {
         long t1 = System.currentTimeMillis();
         int limit = 100;
         BatchParam bparam = null;
-        DiffParam dparam = new DiffParam(100, 1000000L);
+        DiffParam dparam = new DiffParam(100, 1000000);
         int diff = SqlResultComparator.compare_TDEngine_Klustron(rs1, rs2, bparam, dparam);
         if (diff == 0) {
             System.out.printf("Records are same\n");
