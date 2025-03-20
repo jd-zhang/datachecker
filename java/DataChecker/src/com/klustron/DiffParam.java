@@ -3,10 +3,10 @@ package com.klustron;
 public class DiffParam {
 
     private int table_max;
-    private long total_max;
-    private long curdiff = 0;
+    private int total_max;
+    private int curdiff = 0;
 
-    public DiffParam(int tbmax, long ttmax) {
+    public DiffParam(int tbmax, int ttmax) {
         this.table_max = tbmax;
         this.total_max = ttmax;
     }
@@ -29,5 +29,4 @@ public class DiffParam {
         }
         return curdiff >= total_max;
     }
-
 }

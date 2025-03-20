@@ -273,7 +273,7 @@ public class MySQLDataChecker {
         boolean checkdebug = argmap.getBoolean("checkdebug");
         String regex = argmap.getString("table_filter");
         Pattern pattern = Pattern.compile(regex, Pattern.UNICODE_CASE | Pattern.CASE_INSENSITIVE);
-        long batch_cnt = argmap.getLong("batch_count");
+        int batch_cnt = argmap.getInt("batch_count");
         int batch_sleep = argmap.getInt("batch_interval");
         BatchParam bparam = new BatchParam(batch_cnt, batch_sleep, checkdebug);
         for (String tb : tables) {
@@ -349,10 +349,10 @@ public class MySQLDataChecker {
         boolean checkdebug = argmap.getBoolean("checkdebug");
         String regex = argmap.getString("table_filter");
         Pattern pattern = Pattern.compile(regex, Pattern.UNICODE_CASE | Pattern.CASE_INSENSITIVE);
-        long batch_cnt = argmap.getLong("batch_count");
+        int batch_cnt = argmap.getInt("batch_count");
         int batch_sleep = argmap.getInt("batch_interval");
         int table_diff = argmap.getInt("table_diff_max");
-        long total_diff = argmap.getLong("total_diff_max");
+        int total_diff = argmap.getInt("total_diff_max");
         BatchParam bparam = new BatchParam(batch_cnt, batch_sleep, checkdebug);
         DiffParam dparam = new DiffParam(table_diff, total_diff);
         for (String tb : tables) {
@@ -439,10 +439,10 @@ public class MySQLDataChecker {
         parser.addArgument("--debug").help("whether to turn on all debug").action(storeTrue());
         parser.addArgument("--cdcdebug").help("whether to turn on cdc operation debug").action(storeTrue());
         parser.addArgument("--checkdebug").help("whether to turn on check operation debug").action(storeTrue());
-        parser.addArgument("--batch_count").help("The records checked in a batch").type(Long.class).setDefault(-1);
+        parser.addArgument("--batch_count").help("The records checked in a batch").type(Integer.class).setDefault(-1);
         parser.addArgument("--batch_interval").help("The interval between batches").type(Integer.class).setDefault(-1);
         parser.addArgument("--table_diff_max").help("Max different records shown for a table").type(Integer.class).setDefault(10);
-        parser.addArgument("--total_diff_max").help("Max different records shown in total").type(Long.class).setDefault(100);
+        parser.addArgument("--total_diff_max").help("Max different records shown in total").type(Integer.class).setDefault(100);
         parser.addArgument("--table_filter").help("tables for check, use regular expression").setDefault(".*");
         Namespace res = parser.parseArgs(args);
         return res;

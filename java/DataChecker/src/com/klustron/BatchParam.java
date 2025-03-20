@@ -1,12 +1,12 @@
 package com.klustron;
 
 public class BatchParam {
-    private long count;
+    private int count;
     private int interval;
-    private long cur = 0;
+    private int cur = 0;
     private boolean debug = false;
 
-    public BatchParam(long cnt, int intv, boolean dbg) {
+    public BatchParam(int cnt, int intv, boolean dbg) {
         this.count = cnt;
         this.interval = intv;
         this.debug = dbg;
