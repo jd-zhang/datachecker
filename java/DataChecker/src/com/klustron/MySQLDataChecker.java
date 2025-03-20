@@ -275,7 +275,7 @@ public class MySQLDataChecker {
         Pattern pattern = Pattern.compile(regex, Pattern.UNICODE_CASE | Pattern.CASE_INSENSITIVE);
         long batch_cnt = argmap.getLong("batch_count");
         int batch_sleep = argmap.getInt("batch_interval");
-        BatchParam bparam = new BatchParam(batch_cnt, batch_sleep);
+        BatchParam bparam = new BatchParam(batch_cnt, batch_sleep, checkdebug);
         for (String tb : tables) {
             if (tb.equalsIgnoreCase(argmap.getString("cdctable"))) {
                 continue;
@@ -353,7 +353,7 @@ public class MySQLDataChecker {
         int batch_sleep = argmap.getInt("batch_interval");
         int table_diff = argmap.getInt("table_diff_max");
         long total_diff = argmap.getLong("total_diff_max");
-        BatchParam bparam = new BatchParam(batch_cnt, batch_sleep);
+        BatchParam bparam = new BatchParam(batch_cnt, batch_sleep, checkdebug);
         DiffParam dparam = new DiffParam(table_diff, total_diff);
         for (String tb : tables) {
             if (tb.equalsIgnoreCase(argmap.getString("cdctable"))) {
