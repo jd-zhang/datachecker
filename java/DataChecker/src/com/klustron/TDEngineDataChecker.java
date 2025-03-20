@@ -23,7 +23,7 @@ public class TDEngineDataChecker {
 
     // This use stream to read records, it is much faster.
     // it takes 225 seconds to compare 64 million records.
-    public static SqlResultComparator.CheckResult compareTableStream_TDEngine_Klustron(
+    public static SqlResultComparator.CheckResult checkTableStream_TDEngine_Klustron(
         Statement st1, Statement st2, String table_name, String start, String end)
             throws SQLException, IOException, InterruptedException {
         Connection conn1 = st1.getConnection();
@@ -36,7 +36,7 @@ public class TDEngineDataChecker {
         System.out.printf("Query: %s\n", sqlstr);
         ResultSet rs1 = st1.executeQuery(sqlstr);
         ResultSet rs2 = st2.executeQuery(sqlstr);
-        SqlResultComparator.CheckResult res = SqlResultComparator.check_TDEngine_Klustron(rs1, rs2);
+        SqlResultComparator.CheckResult res = SqlResultComparator.check_TDEngine_Klustron(rs1, rs2, null);
         rs1.close();
         rs2.close();
         return res;
@@ -71,7 +71,7 @@ public class TDEngineDataChecker {
             // int cnt1 = DatabaseUtil.getRecordCount(st1, tb);
             // int cnt2 = DatabaseUtil.getRecordCount(st2, tb);
             // System.out.printf("[%s] records in source:%d, records in target:%d\n", tb, cnt1, cnt2);
-            SqlResultComparator.CheckResult res = compareTableStream_TDEngine_Klustron(
+            SqlResultComparator.CheckResult res = checkTableStream_TDEngine_Klustron(
                                                       st1, st2, tb, argmap.getString("start"),
                                                       argmap.getString("end"));
             if (!res.isSame()) {

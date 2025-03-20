@@ -9,6 +9,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 
+import com.klustron.BatchParam;
+import com.klustron.DiffParam;
 import com.klustron.db.SqlResultComparator;
 import com.klustron.db.SqlResultComparator.CheckResult;
 import com.klustron.db.TDEngineHelper;
@@ -133,7 +135,9 @@ public class TestTDEngine1 {
 
         long t1 = System.currentTimeMillis();
         int limit = 100;
-        int diff = SqlResultComparator.compare_TDEngine_Klustron(rs1, rs2, limit);
+        BatchParam bparam = null;
+        DiffParam dparam = new DiffParam(100, 1000000L);
+        int diff = SqlResultComparator.compare_TDEngine_Klustron(rs1, rs2, bparam, dparam);
         if (diff == 0) {
             System.out.printf("Records are same\n");
         } else if (diff >= limit) {
@@ -175,7 +179,7 @@ public class TestTDEngine1 {
         ResultSet rs2 = st2.executeQuery(sqlstr);
 
         long t1 = System.currentTimeMillis();
-        CheckResult res = SqlResultComparator.check_TDEngine_Klustron(rs1, rs2);
+        CheckResult res = SqlResultComparator.check_TDEngine_Klustron(rs1, rs2, null);
         System.out.println(res.getInfo());
         long t2 = System.currentTimeMillis();
         System.out.printf("time: %d milliseconds\n", (t2-t1));
