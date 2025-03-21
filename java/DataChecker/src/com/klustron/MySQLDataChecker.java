@@ -11,6 +11,7 @@ import java.sql.Statement;
 import java.util.List;
 import java.util.regex.Pattern;
 
+import com.klustron.db.CheckResult;
 import com.klustron.db.DatabaseUtil;
 import com.klustron.db.MysqlHelper;
 import com.klustron.db.SqlResultComparator;
@@ -90,7 +91,7 @@ public class MySQLDataChecker {
 
     // This does not use stream, but use offset/limit, but it is very slow.
     // it takes 2300+ seconds to compare 64 million records table.
-    public static SqlResultComparator.CheckResult checkTable(Statement st1, Statement st2,
+    public static CheckResult checkTable(Statement st1, Statement st2,
                                                                  String table_name, long cnt1,
                                                                  long cnt2, long limit, BatchParam bparam)
             throws SQLException, IOException, InterruptedException {
@@ -112,7 +113,7 @@ public class MySQLDataChecker {
             max = cnt2;
         }
         long curoff = 0;
-        SqlResultComparator.CheckResult res = new SqlResultComparator.CheckResult(true, "No records");
+        CheckResult res = new CheckResult(true, "No records");
         while (curoff < max) {
             ResultSet rs1 = MysqlHelper.getResultSet(st1, table_name, cols, orderby, limit, curoff);
             ResultSet rs2 = MysqlHelper.getResultSet(st2, table_name, cols, orderby, limit, curoff);
@@ -135,7 +136,7 @@ public class MySQLDataChecker {
 
     // This use stream to read records, it is much faster.
     // it takes 225 seconds to compare 64 million records.
-    public static SqlResultComparator.CheckResult checkTableStream(Statement st1, Statement st2,
+    public static CheckResult checkTableStream(Statement st1, Statement st2,
                                                                  String table_name, BatchParam bparam)
             throws SQLException, IOException, InterruptedException {
         List<String> columns = MysqlHelper.getColumnNames(st1, table_name);
@@ -149,7 +150,7 @@ public class MySQLDataChecker {
             orderby = String.join(",", uniqs);
         }
         ResultSet rs1 = null, rs2 = null;
-        SqlResultComparator.CheckResult res = null;
+        CheckResult res = null;
         try {
             rs1 = MysqlHelper.getResultSetStream(st1, table_name, cols,
                                                  orderby);
@@ -174,7 +175,7 @@ public class MySQLDataChecker {
 
     // This use stream to read records, it is much faster.
     // it takes 225 seconds to compare 64 million records.
-    public static SqlResultComparator.CheckResult diffTableStream(
+    public static CheckResult diffTableStream(
         Statement st1, Statement st2, String table_name,
         BatchParam bparam, DiffParam dparam)
             throws SQLException, IOException, InterruptedException {
@@ -189,7 +190,7 @@ public class MySQLDataChecker {
             orderby = String.join(",", uniqs);
         }
         ResultSet rs1 = null, rs2 = null;
-        SqlResultComparator.CheckResult res = null;
+        CheckResult res = null;
         try {
             rs1 = MysqlHelper.getResultSetStream(st1, table_name, cols,
                                                  orderby);
@@ -197,9 +198,9 @@ public class MySQLDataChecker {
                                                  orderby);
             int cnt = SqlResultComparator.compare_MySQL_Klustron(rs1, rs2, bparam, dparam);
             if (cnt == 0) {
-                res = new SqlResultComparator.CheckResult(true, "Records are same");
+                res = new CheckResult(true, "Records are same");
             } else {
-                res = new SqlResultComparator.CheckResult(false, "Found different records");
+                res = new CheckResult(false, "Found different records");
             }
         } catch (Exception ex) {
             // No op
@@ -302,7 +303,7 @@ public class MySQLDataChecker {
                 continue;
             }
             // SqlResultComparator.CheckResult res = compareTableStream(st1, st2, tb);
-            SqlResultComparator.CheckResult res = checkTableStream(st1, st2, tb, bparam);
+            CheckResult res = checkTableStream(st1, st2, tb, bparam);
             if (res != null) {
                 if (!res.isSame()) {
                     ret = false;
@@ -381,7 +382,7 @@ public class MySQLDataChecker {
                 continue;
             }
             // SqlResultComparator.CheckResult res = compareTableStream(st1, st2, tb);
-            SqlResultComparator.CheckResult res = diffTableStream(st1, st2, tb, bparam, dparam);
+            CheckResult res = diffTableStream(st1, st2, tb, bparam, dparam);
             if (res != null) {
                 if (!res.isSame()) {
                     ret = false;

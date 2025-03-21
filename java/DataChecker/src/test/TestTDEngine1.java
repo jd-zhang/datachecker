@@ -11,8 +11,6 @@ import java.util.Properties;
 
 import com.klustron.BatchParam;
 import com.klustron.DiffParam;
-import com.klustron.db.SqlResultComparator;
-import com.klustron.db.SqlResultComparator.CheckResult;
 import com.klustron.db.TDEngineHelperV2;
 import com.taosdata.jdbc.TSDBDriver;
 
@@ -55,8 +53,10 @@ public class TestTDEngine1 {
 
         String jdbcUrl = "jdbc:TAOS://klustron-test9:6030/device_shenzhen?user=root&password=taosdata";
         Connection conn = DriverManager.getConnection(jdbcUrl, connProps);
-        List<String> stables = TDEngineHelperV2.getSTableNames(conn);
+        Statement st = conn.createStatement();
+        List<String> stables = TDEngineHelperV2.getSTableNames(st);
         System.out.printf("stables:%s\n", stables.toString());
+        st.close();
         conn.close();
 
     }
@@ -71,14 +71,16 @@ public class TestTDEngine1 {
 
         String jdbcUrl = "jdbc:TAOS://klustron-test9:6030/device_shenzhen?user=root&password=taosdata";
         Connection conn = DriverManager.getConnection(jdbcUrl, connProps);
-        List<String> stables = TDEngineHelperV2.getSTableNames(conn);
+        Statement st = conn.createStatement();
+        List<String> stables = TDEngineHelperV2.getSTableNames(st);
         for (String tb: stables) {
             System.out.printf("columnMap of %s\n", tb);
-            Map<String, String> colmap = TDEngineHelperV2.getColumnTypeMap(conn, tb);
+            Map<String, String> colmap = TDEngineHelperV2.getColumnTypeMap(st, tb);
             for (Map.Entry<String, String> entry: colmap.entrySet()) {
                 System.out.printf("%s : %s\n", entry.getKey(), entry.getValue());
             }
         }
+        st.close();
         conn.close();
     }
 
@@ -92,10 +94,11 @@ public class TestTDEngine1 {
 
         String jdbcUrl = "jdbc:TAOS://klustron-test9:6030/device_shenzhen?user=root&password=taosdata";
         Connection conn = DriverManager.getConnection(jdbcUrl, connProps);
-        List<String> stables = TDEngineHelperV2.getSTableNames(conn);
+        Statement st = conn.createStatement();
+        List<String> stables = TDEngineHelperV2.getSTableNames(st);
         for (String tb: stables) {
-            List<String> cols = TDEngineHelperV2.getColumnNames(conn, tb);
-            Map<String, String> colmap = TDEngineHelperV2.getColumnTypeMap(conn, tb);
+            List<String> cols = TDEngineHelperV2.getColumnNamesList(st, tb);
+            Map<String, String> colmap = TDEngineHelperV2.getColumnTypeMap(st, tb);
             int i = 0;
             System.out.printf("table name:%s\n", tb);
             System.out.printf("colum list:%s\n", String.join(",", cols));
@@ -104,6 +107,7 @@ public class TestTDEngine1 {
                 i++;
             }
         }
+        st.close();
         conn.close();
     }
 
@@ -116,16 +120,18 @@ public class TestTDEngine1 {
         connProps1.setProperty(TSDBDriver.PROPERTY_KEY_TIME_ZONE, "UTC-8");
         String jdbcUrl1 = "jdbc:TAOS://klustron-test9:6030/device_shenzhen?user=root&password=taosdata";
         Connection conn1 = DriverManager.getConnection(jdbcUrl1, connProps1);
+        Statement st = conn1.createStatement();
         String tbname = "meter_tj";
         String sttime = "2022-01-01 00:00:00.000";
         String ettime = "2022-01-31 23:59:59.999";
-        List<String> colnames1 = TDEngineHelperV2.getColumnNames(conn1, tbname);
+        List<String> colnames1 = TDEngineHelperV2.getColumnNamesList(st, tbname);
         String fcol = colnames1.get(0);
         String sqlstr = String.format("select %s from %s where %s >= '%s' and %s <= '%s' order by %s",
                                       String.join(",", colnames1), tbname,
                                       fcol, sttime, fcol, ettime, fcol);
         String jdbcurl2 = "jdbc:mysql://192.168.0.21:47002/device_shenzhen?user=abc&password=abc";
         Connection conn2 = DriverManager.getConnection(jdbcurl2);
+        st.close();
 
         Statement st1 = conn1.createStatement();
         ResultSet rs1 = st1.executeQuery(sqlstr);
@@ -137,7 +143,7 @@ public class TestTDEngine1 {
         int limit = 100;
         BatchParam bparam = null;
         DiffParam dparam = new DiffParam(100, 1000000);
-        int diff = SqlResultComparator.compare_TDEngine_Klustron(rs1, rs2, bparam, dparam);
+        int diff = TDEngineHelperV2.compare_TDEngine_Klustron(rs1, rs2, bparam, dparam);
         if (diff == 0) {
             System.out.printf("Records are same\n");
         } else if (diff >= limit) {
@@ -164,13 +170,15 @@ public class TestTDEngine1 {
         String tbname = "meter_tj";
         String sttime = "2022-01-01 00:00:00.000";
         String ettime = "2022-01-31 23:59:59.999";
-        List<String> colnames1 = TDEngineHelperV2.getColumnNames(conn1, tbname);
+        Statement st = conn1.createStatement();
+        List<String> colnames1 = TDEngineHelperV2.getColumnNamesList(st, tbname);
         String fcol = colnames1.get(0);
         String sqlstr = String.format("select %s from %s where %s >= '%s' and %s <= '%s' order by %s",
                                       String.join(",", colnames1), tbname,
                                       fcol, sttime, fcol, ettime, fcol);
         String jdbcurl2 = "jdbc:mysql://192.168.0.21:47002/device_shenzhen?user=abc&password=abc";
         Connection conn2 = DriverManager.getConnection(jdbcurl2);
+        st.close();
 
         Statement st1 = conn1.createStatement();
         ResultSet rs1 = st1.executeQuery(sqlstr);
@@ -179,7 +187,8 @@ public class TestTDEngine1 {
         ResultSet rs2 = st2.executeQuery(sqlstr);
 
         long t1 = System.currentTimeMillis();
-        CheckResult res = SqlResultComparator.check_TDEngine_Klustron(rs1, rs2, null);
+        // This test should be changed.
+        com.klustron.db.CheckResult res = TDEngineHelperV2.check_TDEngine_Klustron(rs1, null, rs2, null, null);
         System.out.println(res.getInfo());
         long t2 = System.currentTimeMillis();
         System.out.printf("time: %d milliseconds\n", (t2-t1));
@@ -257,13 +266,25 @@ public class TestTDEngine1 {
        String dbname = "device_shenzhen";
        Connection conn1 = TDEngineHelperV2.getTDEngineConnection(host, port, user, password, dbname);
        String stable = "meter_eu";
-       List<String> tagcols = TDEngineHelperV2.getTagColumnNames(conn1, stable);
-       for(String col: tagcols) {
-           System.out.printf("%s ", col);
-       }
-       List<String> subtbs = TDEngineHelperV2.getSubTableNamesUsingPrefix(conn1, stable);
+       Statement st = conn1.createStatement();
+       String[] tagcols = TDEngineHelperV2.getTagColumnNamesArray(st, stable);
+       String tagcolstr = String.join(",", tagcols);
+       System.out.println(tagcolstr);
+       List<String> subtbs = TDEngineHelperV2.getSubTableNamesUsingPrefix(st, stable);
        for(String tb: subtbs) {
-           System.out.printf("%s\n", tb);
+           System.out.printf(" == tag valeus for %s ==\n", tb);
+           String sql = String.format("select %s from %s", tagcolstr, tb);
+           ResultSet rs = st.executeQuery(sql);
+           ResultSetMetaData rsmeta = rs.getMetaData();
+           int colcnt = rsmeta.getColumnCount();
+           if (rs.next()) {
+               //for (int i = 1; i <= colcnt; i++) {
+               //    System.out.printf("%s ", rs.getString(i));
+               //}
+               //System.out.println();
+               System.out.printf("condition:%s\n", TDEngineHelperV2.generateWhere(rs, tagcols));
+           }
+           rs.close();
        }
        System.out.println();
        conn1.close();
@@ -274,7 +295,7 @@ public class TestTDEngine1 {
         // test5();
        //test7();
       //  test8();
-        test9("meter_eu");
+       //test9("meter_eu");
     }
 
 }

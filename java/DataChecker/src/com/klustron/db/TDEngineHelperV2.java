@@ -3,14 +3,19 @@ package com.klustron.db;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
+import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.sql.Timestamp;
+import java.sql.Types;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 
+import com.klustron.BatchParam;
+import com.klustron.DiffParam;
 import com.taosdata.jdbc.TSDBDriver;
 
 public class TDEngineHelperV2 {
@@ -42,8 +47,7 @@ public class TDEngineHelperV2 {
              }
          }
 
-    public static List<String> getSTableNames(Connection conn) throws SQLException {
-        Statement st = conn.createStatement();
+    public static List<String> getSTableNames(Statement st) throws SQLException {
         String sql = "show stables";
         ResultSet rs = st.executeQuery(sql);
         List<String> res = new ArrayList<>();
@@ -51,12 +55,10 @@ public class TDEngineHelperV2 {
             res.add(rs.getString(1));
         }
         rs.close();
-        st.close();
         return res;
     }
 
-    public static Map<String, String> getColumnTypeMap(Connection conn, String tbname) throws SQLException {
-        Statement st = conn.createStatement();
+    public static Map<String, String> getColumnTypeMap(Statement st, String tbname) throws SQLException {
         String sql = String.format("describe %s", tbname);
         ResultSet rs = st.executeQuery(sql);
         Map<String, String> res = new HashMap<>();
@@ -64,13 +66,11 @@ public class TDEngineHelperV2 {
             res.put(rs.getString(1), rs.getString(2));
         }
         rs.close();
-        st.close();
         return res;
     }
 
 
-    public static List<String> getColumnNames(Connection conn, String tbname) throws SQLException {
-        Statement st = conn.createStatement();
+    public static List<String> getColumnNamesList(Statement st, String tbname) throws SQLException {
         String sql = String.format("describe %s", tbname);
         ResultSet rs = st.executeQuery(sql);
         List<String> res = new ArrayList<>();
@@ -78,12 +78,21 @@ public class TDEngineHelperV2 {
             res.add(rs.getString(1));
         }
         rs.close();
-        st.close();
         return res;
     }
 
-    public static List<String> getTagColumnNames(Connection conn, String tbname) throws SQLException {
-        Statement st = conn.createStatement();
+    public static String[] getColumnNamesArray(Statement st, String tbname) throws SQLException {
+        List<String> colist = getColumnNamesList(st, tbname);
+        String[] arr = new String[colist.size()];
+        int idx = 0;
+        for (String col : colist) {
+            arr[idx] = col;
+            idx++;
+        }
+        return arr;
+    }
+
+    public static List<String> getTagColumnNamesList(Statement st, String tbname) throws SQLException {
         String sql = String.format("describe %s", tbname);
         ResultSet rs = st.executeQuery(sql);
         List<String> res = new ArrayList<>();
@@ -94,12 +103,22 @@ public class TDEngineHelperV2 {
             }
         }
         rs.close();
-        st.close();
         return res;
     }
 
-    public static List<String> getSubTableNamesUsingPrefix(Connection conn, String prefix) throws SQLException {
-        Statement st = conn.createStatement();
+    public static String[] getTagColumnNamesArray(Statement st, String tbname) throws SQLException {
+        List<String> colist = getTagColumnNamesList(st, tbname);
+        String[] arr = new String[colist.size()];
+        int idx = 0;
+        for (String col : colist) {
+            arr[idx] = col;
+            idx++;
+        }
+        return arr;
+    }
+
+
+    public static List<String> getSubTableNamesUsingPrefix(Statement st, String prefix) throws SQLException {
         String sql = String.format("show tables like '%s%%'", prefix);
         ResultSet rs = st.executeQuery(sql);
         List<String> res = new ArrayList<>();
@@ -107,9 +126,213 @@ public class TDEngineHelperV2 {
              res.add(rs.getString(1));
         }
         rs.close();
-        st.close();
         return res;
     }
 
+
+    // Map of TDEngine 2 types to Java
+    // https://docs.taosdata.com/2.4/reference/connector/java/
+    //    TDengine DataType    JDBCType （driver 版本 >= 2.0.24）
+    //            TIMESTAMP    java.sql.Timestamp
+    //            INT java.lang.Integer
+    //            BIGINT   java.lang.Long
+    //            FLOAT   java.lang.Float
+    //            DOUBLE   java.lang.Double
+    //            SMALLINT     java.lang.Short
+    //            TINYINT  java.lang.Byte
+    //            BOOL     java.lang.Boolean
+    //            BINARY   byte array
+    //            NCHAR   java.lang.String
+    //            JSON      java.lang.String
+    public static String generateWhere(ResultSet tdrs, String[] cols) throws SQLException {
+        String[] conds = new String[cols.length];
+        ResultSetMetaData rsmeta = tdrs.getMetaData();
+        for (int i = 1; i <= cols.length; i++) {
+            int type = rsmeta.getColumnType(i);
+            switch(type) {
+                case Types.INTEGER:
+                case Types.TINYINT:
+                case Types.SMALLINT:
+                case Types.BIGINT:
+                    conds[i-1] = String.format("%s=%d", cols[i-1], tdrs.getLong(i));
+                    break;
+                case Types.FLOAT:
+                case Types.DOUBLE:
+                    conds[i-1] = String.format("%s=%f", cols[i-1], tdrs.getDouble(i));
+                    break;
+                case Types.NCHAR:
+                    conds[i-1] = String.format("%s='%s'", cols[i-1], tdrs.getNString(i));
+                    break;
+                case Types.BOOLEAN:
+                    conds[i-1] = String.format("%s=%s", cols[i-1], tdrs.getString(i));
+                    break;
+                case Types.BINARY:
+                case Types.TIMESTAMP:
+                case Types.VARCHAR:
+                case Types.LONGNVARCHAR:
+                case Types.OTHER:
+                    conds[i-1] = String.format("%s='%s'", cols[i-1], tdrs.getString(i));
+                    break;
+            }
+        }
+        return String.join(" and ", conds);
+    }
+
+    public static boolean checkRecord_TDEngine_Klustron(ResultSet rs1, ResultSet rs2,
+                                                        int[] types)  throws SQLException {
+        for (int i = 1; i <= types.length; i++) {
+            int t = types[i-1];
+            switch(t) {
+                case Types.BIGINT:
+                case Types.INTEGER:
+                case Types.SMALLINT:
+                case Types.TINYINT:
+                    long iv1 = rs1.getLong(i);
+                    long iv2 = rs2.getLong(i);
+                    if (iv1 != iv2) {
+                        return false;
+                    }
+                    break;
+                case Types.FLOAT:
+                case Types.DOUBLE:
+                    double dv1 = rs1.getDouble(i);
+                    double dv2 = rs2.getDouble(i);
+                    if (dv1 != dv2) {
+                        return false;
+                    }
+                    break;
+                case Types.BOOLEAN:
+                    boolean bv1 = rs1.getBoolean(i);
+                    boolean bv2 = rs2.getBoolean(i);
+                    if (bv1 != bv2) {
+                        return false;
+                    }
+                    break;
+                case Types.TIMESTAMP:
+                    Timestamp tsv1 = rs1.getTimestamp(i);
+                    Timestamp tsv2 = rs2.getTimestamp(i);
+                    if (!SqlResultComparator.checkTimestamp(tsv1, tsv2)) {
+                        return false;
+                    }
+                    break;
+                case Types.NCHAR:
+                case Types.LONGNVARCHAR: // defensive
+                case Types.NVARCHAR: // defensive
+                    String nstrv1 = rs1.getNString(i);
+                    String nstrv2 = rs2.getString(i);
+                    if (!SqlResultComparator.checkString(nstrv1, nstrv2)) {
+                        return false;
+                    }
+                    break;
+                case Types.BINARY:
+                case Types.VARCHAR: // defensive
+                case Types.OTHER: // for json?
+                    String strv1 = rs1.getString(i);
+                    String strv2 = rs1.getString(i);
+                    if (!SqlResultComparator.checkString(strv1, strv2)) {
+                        return false;
+                    }
+                    break;
+            }
+        }
+        return true;
+    }
+
+    // Stop at the first records different.
+    // Notice the could be identical record in klustron side, because of cdc interrupt.
+    // bparam is not used currently.
+    public static CheckResult check_TDEngine_Klustron(ResultSet rs1, String subtb,
+                                                      ResultSet rs2, String tbname,
+                                                      BatchParam bparam) throws SQLException {
+        int[] coltypes = DatabaseUtil.getColumnTypeArray(rs1);
+        String[] colnames1 = DatabaseUtil.getColumnNameArray(rs1);
+        String[] colnames2 = DatabaseUtil.getColumnNameArray(rs2);
+        String info = "Records are same";
+        boolean same = true;
+        boolean has1 = rs1.next(), has2 = rs2.next();
+        Timestamp prevts2 = null;
+        while (has1 && has2) {
+            Timestamp ts2 = rs2.getTimestamp(1);
+            if (prevts2 != null && SqlResultComparator.checkTimestamp(ts2, prevts2)) {
+                String recstr = SqlResultHelper.getRecordAsString(rs2, colnames2, false);
+                System.out.printf("[%s] The record is duplicate in target: %s\n", subtb, recstr);
+                has2 = rs2.next();
+                continue;
+            }
+            prevts2 = ts2;
+            same = checkRecord_TDEngine_Klustron(rs1, rs2, coltypes);
+            if (!same) {
+                  String recstr1 = SqlResultHelper.getRecordAsString(rs1, colnames1, false);
+                  String recstr2 = SqlResultHelper.getRecordAsString(rs2, colnames2, false);
+                  info = String.format("[%s] The record in source is %s, but in target is:%s \n", subtb, recstr1, recstr2);
+                  break;
+            }
+            has1 = rs1.next();
+            has2 = rs2.next();
+        }
+        if (has1) {
+            String recstr = SqlResultHelper.getRecordAsString(rs1, colnames1, false);
+            info = String.format("[%s] record exists in source, but not in target:%s\n", subtb, recstr);
+            same = false;
+        }
+        if (has2) {
+            String recstr = SqlResultHelper.getRecordAsString(rs2, colnames2, false);
+            info = String.format("[%s] record exists in target, but not in source:%s\n", subtb, recstr);
+            same = false;
+        }
+        return new CheckResult(same, info);
+    }
+    // Compare the Results from TDEngine to Klustron
+    // Notice, because of cdc can interrupted during sync,
+    // so there can be two(or more) identical records in klustron site,
+    // and this should be ignored.
+    // The two result sets should be generated by a sql with order by.
+    // bparam is not used currently.
+    public static int compare_TDEngine_Klustron(ResultSet rs1, ResultSet rs2, BatchParam bparam, DiffParam dparam) throws Exception {
+        int[] coltypes = DatabaseUtil.getColumnTypeArray(rs1);
+        String[] colnames1 = DatabaseUtil.getColumnNameArray(rs1);
+        String[] colnames2 = DatabaseUtil.getColumnNameArray(rs2);
+        boolean has1 = rs1.next(), has2 = rs2.next();
+        Timestamp prev2 = null;
+        int diffcnt = 0;
+        int threshold = dparam.getTableMax();
+        while (diffcnt < threshold && has1 && has2) {
+            Timestamp ts2 = rs2.getTimestamp(1);
+            if (prev2 != null && ts2.equals(prev2)) {
+                has2 = rs2.next();
+                continue;
+            }
+            prev2 = ts2;
+            Timestamp ts1 = rs1.getTimestamp(1);
+            int cmp = ts1.compareTo(ts2);
+            if (cmp < 0) {
+                String recstr = SqlResultHelper.getRecordAsString(rs1, colnames1, false);
+                System.out.printf("record exists in source, but not in target:%s\n", recstr);
+                has1 = rs1.next();
+                diffcnt++;
+            } else if (cmp > 0) {
+                String recstr = SqlResultHelper.getRecordAsString(rs2, colnames2, false);
+                System.out.printf("record exists in target, but not in source:%s\n", recstr);
+                has1 = rs2.next();
+                diffcnt++;
+            } else {
+                has1 = rs1.next();
+                has2 = rs2.next();
+            }
+        }
+        while (diffcnt < threshold && has1) {
+            String recstr = SqlResultHelper.getRecordAsString(rs1, colnames1, false);
+            System.out.printf("record exists in source, but not in target:%s\n", recstr);
+            has1 = rs1.next();
+            diffcnt++;
+        }
+        while (diffcnt < threshold && has2) {
+            String recstr = SqlResultHelper.getRecordAsString(rs2, colnames2, false);
+            System.out.printf("record exists in target, but not in source:%s\n", recstr);
+            has1 = rs2.next();
+            diffcnt++;
+        }
+        return diffcnt;
+    }
 
 }

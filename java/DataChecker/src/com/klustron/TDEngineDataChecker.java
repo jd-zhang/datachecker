@@ -8,10 +8,11 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.List;
+import java.util.regex.Pattern;
 
+import com.klustron.db.CheckResult;
 import com.klustron.db.DatabaseUtil;
 import com.klustron.db.MysqlHelper;
-import com.klustron.db.SqlResultComparator;
 import com.klustron.db.TDEngineHelperV2;
 
 import net.sourceforge.argparse4j.ArgumentParsers;
@@ -23,35 +24,39 @@ public class TDEngineDataChecker {
 
     // This use stream to read records, it is much faster.
     // it takes 225 seconds to compare 64 million records.
-    public static SqlResultComparator.CheckResult checkTableStream_TDEngine_Klustron(
-        Statement st1, Statement st2, String table_name, String start, String end)
+    public static boolean checkTableStream_TDEngine_Klustron(
+        Statement st1, Statement st2, String table_name)
             throws SQLException, IOException, InterruptedException {
-        Connection conn1 = st1.getConnection();
-        List<String> colnames1 = TDEngineHelperV2.getColumnNames(conn1, table_name);
-        String fcol = colnames1.get(0);
-        String collist = String.join(",", colnames1);
-        String sqlstr = String.format("select %s from %s where %s >= '%s' and %s <= '%s' order by %s",
-                                      collist, table_name,
-                                      fcol, start, fcol, end, collist);
-        System.out.printf("Query: %s\n", sqlstr);
-        ResultSet rs1 = st1.executeQuery(sqlstr);
-        ResultSet rs2 = st2.executeQuery(sqlstr);
-        SqlResultComparator.CheckResult res = SqlResultComparator.check_TDEngine_Klustron(rs1, rs2, null);
-        rs1.close();
-        rs2.close();
-        return res;
+        List<String> subtbs = TDEngineHelperV2.getSubTableNamesUsingPrefix(st1, table_name);
+        String[] tagcols = TDEngineHelperV2.getTagColumnNamesArray(st1, table_name);
+        boolean ret = true;
+        for (String subtb: subtbs) {
+            String cond = TDEngineHelperV2.generateWhere(null, tagcols);
+            List<String> subcols = TDEngineHelperV2.getColumnNamesList(st1, subtb);
+            String sql1 = String.format("select * from %s", subtb);
+            String sql2 = String.format("select %s from %s where %s order by %s",
+                                        String.join(",", subcols), table_name, cond, subcols.get(0));
+            ResultSet rs1 = st1.executeQuery(sql1);
+            ResultSet rs2 = st2.executeQuery(sql2);
+            CheckResult res = TDEngineHelperV2.check_TDEngine_Klustron(rs1, subtb, rs2, table_name, null);
+            if (!res.isSame()) {
+                ret = false;
+                System.out.println(res.getInfo());
+            }
+        }
+        return ret;
     }
 
     // This use stream to read records, it is much faster.
     // it takes 225 seconds to compare 64 million records.
-    public static SqlResultComparator.CheckResult compareTableStream_Klustron_TDEngine(
+    public static CheckResult checkTableStream_Klustron_TDEngine(
         Statement st1, Statement st2, String table_name, String start, String end)
             throws SQLException, IOException, InterruptedException {
         return null;
     }
 
      // Using stream is much faster than without using stream.
-    public static boolean compareTablesNoCDC_TDEngineToKlustron(Namespace argmap) throws Exception {
+    public static boolean checkTablesNoCDC_TDEngineToKlustron(Namespace argmap) throws Exception {
         Connection conn1 = TDEngineHelperV2.getTDEngineConnection(
                argmap.getString("src_host"), argmap.getInt("src_port"),
                argmap.getString("src_user"), argmap.getString("src_pass"),
@@ -62,22 +67,31 @@ public class TDEngineDataChecker {
                argmap.getString("dest_db"));
         Statement st1 = conn1.createStatement();
         Statement st2 = conn2.createStatement();
-        List<String> tables = TDEngineHelperV2.getSTableNames(conn1);
+        List<String> tables = TDEngineHelperV2.getSTableNames(st1);
         boolean ret = true;
+        String regex = argmap.getString("table_filter");
+        Pattern pattern = Pattern.compile(regex, Pattern.UNICODE_CASE | Pattern.CASE_INSENSITIVE);
         long tt1 = System.currentTimeMillis();
         for (String tb : tables) {
+            if (tb.equalsIgnoreCase(argmap.getString("cdctable"))) {
+                continue;
+            }
+            if (!pattern.matcher(tb).matches()) {
+                continue;
+            }
             long t1 = System.currentTimeMillis();
             System.out.printf("checking table %s ...\n", tb);
-            // int cnt1 = DatabaseUtil.getRecordCount(st1, tb);
-            // int cnt2 = DatabaseUtil.getRecordCount(st2, tb);
-            // System.out.printf("[%s] records in source:%d, records in target:%d\n", tb, cnt1, cnt2);
-            SqlResultComparator.CheckResult res = checkTableStream_TDEngine_Klustron(
-                                                      st1, st2, tb, argmap.getString("start"),
-                                                      argmap.getString("end"));
-            if (!res.isSame()) {
-                ret = false;
+            int cnt1 = DatabaseUtil.getRecordCount(st1, tb);
+            int cnt2 = DatabaseUtil.getRecordCount(st2, tb);
+            System.out.printf("[%s] records in source:%d, records in target:%d\n", tb, cnt1, cnt2);
+            if (cnt1 < 0 || cnt2 < 0) {
+                continue;
             }
-            System.out.printf("[%s] %s\n", tb, res.getInfo());
+            boolean res = checkTableStream_TDEngine_Klustron(
+                                                      st1, st2, tb);
+            if (res) {
+                System.out.printf("[%s] records are same!", tb);
+            }
             long t2 = System.currentTimeMillis();
             System.out.printf("[%s] taking %d milliseconds\n", tb, (t2-t1));
         }
@@ -91,42 +105,8 @@ public class TDEngineDataChecker {
     }
 
     // Using stream is much faster than without using stream.
-    public static boolean compareTablesNoCDC_KlustronToTDEngine(Namespace argmap) throws Exception {
-        Connection conn1 = MysqlHelper.getMySQLConnection(
-               argmap.getString("src_host"), argmap.getInt("src_port"),
-               argmap.getString("src_user"), argmap.getString("src_pass"),
-               argmap.getString("src_db"));
-        Connection conn2 = TDEngineHelperV2.getTDEngineConnection(
-               argmap.getString("dest_host"), argmap.getInt("dest_port"),
-               argmap.getString("dest_user"), argmap.getString("dest_pass"),
-               argmap.getString("dest_db"));
-        Statement st1 = conn1.createStatement();
-        Statement st2 = conn2.createStatement();
-        List<String> tables = MysqlHelper.getTableNames(st1);
-        boolean ret = true;
-        long tt1 = System.currentTimeMillis();
-        for (String tb : tables) {
-            long t1 = System.currentTimeMillis();
-            System.out.printf("checking table %s ...\n", tb);
-            int cnt1 = DatabaseUtil.getRecordCount(st1, tb);
-            int cnt2 = DatabaseUtil.getRecordCount(st2, tb);
-            System.out.printf("[%s] records in source:%d, records in target:%d\n", tb, cnt1, cnt2);
-            SqlResultComparator.CheckResult res = compareTableStream_Klustron_TDEngine(st1,
-                              st2, tb, argmap.getString("start"), argmap.getString("end"));
-            if (!res.isSame()) {
-                ret = false;
-            }
-            System.out.printf("[%s] %s\n", tb, res.getInfo());
-            long t2 = System.currentTimeMillis();
-            System.out.printf("[%s] taking %d milliseconds\n", tb, (t2-t1));
-        }
-        long tt2 = System.currentTimeMillis();
-        System.out.printf("total time: %d seconds\n", (tt2-tt1)/1000);
-        st1.close();
-        st2.close();
-        conn1.close();
-        conn2.close();
-        return ret;
+    public static boolean ckeckTablesNoCDC_KlustronToTDEngine(Namespace argmap) throws Exception {
+        return false;
     }
 
     public static Namespace parseArgs(String prog, String[] args) throws ArgumentParserException{
@@ -136,6 +116,7 @@ public class TDEngineDataChecker {
         parser.addArgument("--metadbs").help("meta addresses").setDefault("192.168.0.16:6030");
         parser.addArgument("--job_name").help("job name").setDefault("tdengine");
         parser.addArgument("--dump_tables").help("tables to dump").setDefault("cdcdb.*");
+        parser.addArgument("--cdctable").help("the cdc dump state table name").setDefault("kunlun_cdc_dump_state");
         parser.addArgument("--src_host").help("source host/ip").setDefault("klustron-test9");
         parser.addArgument("--src_port").help("source port")
             .type(Integer.class).setDefault(6030);
@@ -158,21 +139,22 @@ public class TDEngineDataChecker {
         parser.addArgument("--checkdebug").help("whether to turn on check operation debug").action(storeTrue());
         parser.addArgument("--start").help("start time").required(true);
         parser.addArgument("--end").help("end time").required(true);
+        parser.addArgument("--table_filter").help("tables for check, use regular expression").setDefault(".*");
 
         Namespace res = parser.parseArgs(args);
         return res;
     }
 
-    public static boolean compareTablesNoCDC(Namespace argmap) throws Exception {
+    public static boolean checkTablesNoCDC(Namespace argmap) throws Exception {
         String src = argmap.getString("src");
         String dest = argmap.getString("dest");
         if (src.equalsIgnoreCase(dest)) {
             throw new ArgumentParserException("src and dest can not be same!", null);
         }
         if (src.equalsIgnoreCase("tdengine")) {
-            return compareTablesNoCDC_TDEngineToKlustron(argmap);
+            return checkTablesNoCDC_TDEngineToKlustron(argmap);
         } else {
-            return compareTablesNoCDC_KlustronToTDEngine(argmap);
+            return ckeckTablesNoCDC_KlustronToTDEngine(argmap);
         }
     }
 
@@ -180,7 +162,7 @@ public class TDEngineDataChecker {
         try {
             Namespace res = parseArgs("TDEngineDataChecker", args);
             // System.out.println(res);
-            compareTablesNoCDC(res);
+            checkTablesNoCDC(res);
         } catch (Exception e) {
             e.printStackTrace();
             System.exit(1);
