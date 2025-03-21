@@ -21,7 +21,7 @@ public class DatabaseUtil {
             rs.close();
             return res;
         } catch (Exception ex) {
-            //System.out.println(ex.toString());
+            System.out.println(ex.toString());
         }
         return -1;
     }
