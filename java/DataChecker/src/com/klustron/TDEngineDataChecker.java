@@ -50,7 +50,7 @@ public class TDEngineDataChecker {
     // This use stream to read records, it is much faster.
     // it takes 225 seconds to compare 64 million records.
     public static CheckResult checkTableStream_Klustron_TDEngine(
-        Statement st1, Statement st2, String table_name, String start, String end)
+        Statement st1, Statement st2, String table_name)
             throws SQLException, IOException, InterruptedException {
         return null;
     }
@@ -80,7 +80,7 @@ public class TDEngineDataChecker {
                 continue;
             }
             long t1 = System.currentTimeMillis();
-            System.out.printf("checking table %s ...\n", tb);
+            System.out.printf("checking stable %s ...\n", tb);
             int cnt1 = DatabaseUtil.getRecordCount(st1, tb);
             int cnt2 = DatabaseUtil.getRecordCount(st2, tb);
             System.out.printf("[%s] records in source:%d, records in target:%d\n", tb, cnt1, cnt2);
@@ -137,8 +137,8 @@ public class TDEngineDataChecker {
         parser.addArgument("--debug").help("whether to turn on all debug").action(storeTrue());
         parser.addArgument("--cdcdebug").help("whether to turn on cdc operation debug").action(storeTrue());
         parser.addArgument("--checkdebug").help("whether to turn on check operation debug").action(storeTrue());
-        parser.addArgument("--start").help("start time").required(true);
-        parser.addArgument("--end").help("end time").required(true);
+        //parser.addArgument("--start").help("start time").required(true);
+        //parser.addArgument("--end").help("end time").required(true);
         parser.addArgument("--table_filter").help("tables for check, use regular expression").setDefault(".*");
 
         Namespace res = parser.parseArgs(args);
