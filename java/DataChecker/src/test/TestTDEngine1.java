@@ -1,10 +1,14 @@
 package test;
 
+import java.io.File;
+import java.io.PrintStream;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
 import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
@@ -159,6 +163,7 @@ public class TestTDEngine1 {
         conn1.close();
         conn2.close();
     }
+
     public static void test6() throws Exception {
          // String jdbcUrl1 = "jdbc:TAOS://klustron-test9:6030/device_shenzhen?user=root&password=taosdata";
         String host="klustron-test9";
@@ -203,13 +208,13 @@ public class TestTDEngine1 {
 
     public static void test7() throws Exception {
         // String jdbcUrl1 = "jdbc:TAOS://klustron-test9:6030/device_shenzhen?user=root&password=taosdata";
-       String host="klustron-test9";
+       String host="kunlun-test10";
        int port = 6030;
        String user="root";
        String password="taosdata";
-       String dbname = "device_shenzhen";
+       String dbname = "log";
        Connection conn1 = TDEngineHelperV2.getTDEngineConnection(host, port, user, password, dbname);
-       String sqlstr = "describe meter_tj";
+       String sqlstr = "describe dn";
        Statement st1 = conn1.createStatement();
        ResultSet rs1 = st1.executeQuery(sqlstr);
        ResultSetMetaData rsmeta = rs1.getMetaData();
@@ -290,12 +295,49 @@ public class TestTDEngine1 {
        conn1.close();
    }
 
+    public static void test10sub(String host, int port, String user, String password, String dbname, PrintStream ps) throws Exception {
+        // String jdbcUrl1 = "jdbc:TAOS://klustron-test9:6030/device_shenzhen?user=root&password=taosdata";
+       Connection conn1 = TDEngineHelperV2.getTDEngineConnection(host, port, user, password, dbname);
+       Statement st = conn1.createStatement();
+       List<String> reglist = new ArrayList<>();
+       Map<String, List<String>> stablemap = new HashMap<>();
+       TDEngineHelperV2.getTables(st, reglist, stablemap);
+       ps.println("==== regular table list ====");
+       for (String tb:reglist) {
+           ps.println(tb);
+       }
+       ps.println("==== super table ====");
+       for (Map.Entry<String, List<String>> entry : stablemap.entrySet()) {
+           ps.println("stable name:" + entry.getKey());
+           List<String> tblist = entry.getValue();
+           int i = 0;
+           for (String tb: tblist) {
+               ps.printf("%s ", tb);
+               i++;
+               if (i % 15 == 0) {
+                   ps.println();
+               }
+           }
+           ps.println();
+       }
+       ps.close();
+       st.close();
+       conn1.close();
+   }
+
+    public static void test10() throws Exception {
+        PrintStream ps = new PrintStream(new File("table_list"));
+        test10sub("klustron-test9", 6030, "root", "taosdata", "device_shenzhen", ps);
+        test10sub("kunlun-test10", 6030, "root", "taosdata", "log", System.out);
+    }
+
     public static void main(String[] args) throws Exception {
        // test6();
         // test5();
-       //test7();
+       // test7();
       //  test8();
        //test9("meter_eu");
+        test10();
     }
 
 }

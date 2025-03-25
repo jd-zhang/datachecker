@@ -57,7 +57,7 @@ public class MySQLDataChecker {
         return (retv == 0);
     }
 
-    public static boolean compareTableDumpStream(Statement st1, Statement st2, String table_name)
+    public static boolean diffTableDumpStream(Statement st1, Statement st2, String table_name)
             throws SQLException, IOException, InterruptedException {
         List<String> columns = MysqlHelper.getColumnNames(st1, table_name);
         List<String> primaries = MysqlHelper.getPrimaryKeyList(st1, table_name);
@@ -218,7 +218,7 @@ public class MySQLDataChecker {
         return res;
     }
 
-    public static boolean compareTablesNoCDCDump(Namespace argmap) throws Exception {
+    public static boolean diffTablesNoCDCDump(Namespace argmap) throws Exception {
         Connection conn1 = MysqlHelper.getMySQLConnection(
                argmap.getString("src_host"), argmap.getInt("src_port"),
                argmap.getString("src_user"), argmap.getString("src_pass"),
@@ -237,7 +237,7 @@ public class MySQLDataChecker {
             int cnt1 = DatabaseUtil.getRecordCount(st1, tb);
             int cnt2 = DatabaseUtil.getRecordCount(st2, tb);
             System.out.printf("[%s] records in source:%d, records in target:%d\n", tb, cnt1, cnt2);
-            boolean same = compareTableDumpStream(st1, st2, tb);
+            boolean same = diffTableDumpStream(st1, st2, tb);
             if (same) {
                 System.out.printf("[%s] records are same\n", tb);
             } else {
@@ -254,7 +254,7 @@ public class MySQLDataChecker {
     }
 
     // Using stream is much faster than without using stream.
-    public static boolean compareTablesNoCDC(Namespace argmap) throws Exception {
+    public static boolean checkTablesNoCDC(Namespace argmap) throws Exception {
         Connection conn1 = MysqlHelper.getMySQLConnection(
                argmap.getString("src_host"), argmap.getInt("src_port"),
                argmap.getString("src_user"), argmap.getString("src_pass"),
@@ -453,8 +453,8 @@ public class MySQLDataChecker {
         try {
             Namespace res = parseArgs("MySQLDataChecker", args);
             // System.out.println(res);
-            diffTablesNoCDC(res);
-            // compareTablesNoCDCDump(res);
+            //diffTablesNoCDC(res);
+            checkTablesNoCDC(res);
         } catch(HelpScreenException he) {
             // No op
         } catch (Exception e) {

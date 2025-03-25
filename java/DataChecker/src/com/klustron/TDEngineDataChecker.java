@@ -7,7 +7,10 @@ import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Pattern;
 
 import com.klustron.db.CheckResult;
@@ -24,21 +27,22 @@ public class TDEngineDataChecker {
 
     // This use stream to read records, it is much faster.
     // it takes 225 seconds to compare 64 million records.
-    public static boolean checkTableStream_TDEngine_Klustron(
-        Statement st1, Statement st2, String table_name)
+    public static boolean check_STableStream_TDEngine_Klustron(
+        Statement st1, Statement st2, String stable_name,
+        Map<String, List<String>> stablemap, BatchParam bparam)
             throws SQLException, IOException, InterruptedException {
-        List<String> subtbs = TDEngineHelperV2.getSubTableNamesUsingPrefix(st1, table_name);
-        String[] tagcols = TDEngineHelperV2.getTagColumnNamesArray(st1, table_name);
+        List<String> subtbs = stablemap.get(stable_name);
+        String[] tagcols = TDEngineHelperV2.getTagColumnNamesArray(st1, stable_name);
         boolean ret = true;
         for (String subtb: subtbs) {
             String cond = TDEngineHelperV2.generateWhere(null, tagcols);
             List<String> subcols = TDEngineHelperV2.getColumnNamesList(st1, subtb);
             String sql1 = String.format("select * from %s", subtb);
             String sql2 = String.format("select %s from %s where %s order by %s",
-                                        String.join(",", subcols), table_name, cond, subcols.get(0));
+                                        String.join(",", subcols), stable_name, cond, subcols.get(0));
             ResultSet rs1 = st1.executeQuery(sql1);
             ResultSet rs2 = st2.executeQuery(sql2);
-            CheckResult res = TDEngineHelperV2.check_TDEngine_Klustron(rs1, subtb, rs2, table_name, null);
+            CheckResult res = TDEngineHelperV2.check_TDEngine_Klustron(rs1, subtb, rs2, stable_name, bparam);
             if (!res.isSame()) {
                 ret = false;
                 System.out.println(res.getInfo());
@@ -47,10 +51,69 @@ public class TDEngineDataChecker {
         return ret;
     }
 
+    public static boolean check_RegTableStream_TDEngine_Klustron(Statement st1,
+            Statement st2, String table_name, BatchParam bparam)
+            throws SQLException, IOException, InterruptedException {
+        boolean ret = true;
+        List<String> cols = TDEngineHelperV2.getColumnNamesList(st1,
+                                                                table_name);
+        String sql1 = String.format("select * from %s", table_name);
+        String sql2 = String.format("select %s from %s order by %s",
+                                    String.join(",", cols), table_name,
+                                    cols.get(0));
+        ResultSet rs1 = st1.executeQuery(sql1);
+        ResultSet rs2 = st2.executeQuery(sql2);
+        CheckResult res = TDEngineHelperV2.check_TDEngine_Klustron(rs1,
+                              table_name, rs2, table_name, bparam);
+        if (!res.isSame()) {
+            ret = false;
+            System.out.println(res.getInfo());
+        }
+        return ret;
+    }
+
+    // This use stream to read records, it is much faster.
+    // it takes 225 seconds to compare 64 million records.
+    public static void compare_STableStream_TDEngine_Klustron(
+        Statement st1, Statement st2, String stable_name,
+        Map<String, List<String>> stablemap, BatchParam bparam, DiffParam dparam)
+            throws SQLException, IOException, InterruptedException {
+        List<String> subtbs = stablemap.get(stable_name);
+        String[] tagcols = TDEngineHelperV2.getTagColumnNamesArray(st1, stable_name);
+        for (String subtb: subtbs) {
+            String cond = TDEngineHelperV2.generateWhere(null, tagcols);
+            List<String> subcols = TDEngineHelperV2.getColumnNamesList(st1, subtb);
+            String sql1 = String.format("select * from %s", subtb);
+            String sql2 = String.format("select %s from %s where %s order by %s",
+                                        String.join(",", subcols), stable_name, cond, subcols.get(0));
+            ResultSet rs1 = st1.executeQuery(sql1);
+            ResultSet rs2 = st2.executeQuery(sql2);
+            int cnt = TDEngineHelperV2.compare_TDEngine_Klustron(rs1,
+                          subtb, rs2, stable_name, bparam, dparam);
+            dparam.addToTotalMax(cnt);
+        }
+    }
+
+    public static void compare_RegTableStream_TDEngine_Klustron(Statement st1,
+            Statement st2, String table_name, BatchParam bparam, DiffParam dparam)
+            throws SQLException, IOException, InterruptedException {
+        List<String> cols = TDEngineHelperV2.getColumnNamesList(st1,
+                                                                table_name);
+        String sql1 = String.format("select * from %s", table_name);
+        String sql2 = String.format("select %s from %s order by %s",
+                                    String.join(",", cols), table_name,
+                                    cols.get(0));
+        ResultSet rs1 = st1.executeQuery(sql1);
+        ResultSet rs2 = st2.executeQuery(sql2);
+        int cnt = TDEngineHelperV2.compare_TDEngine_Klustron(rs1,
+                              table_name, rs2, table_name, bparam, dparam);
+        dparam.addToTotalMax(cnt);
+    }
+
     // This use stream to read records, it is much faster.
     // it takes 225 seconds to compare 64 million records.
     public static CheckResult checkTableStream_Klustron_TDEngine(
-        Statement st1, Statement st2, String table_name)
+        Statement st1, Statement st2, String table_name, BatchParam bparam)
             throws SQLException, IOException, InterruptedException {
         return null;
     }
@@ -67,12 +130,19 @@ public class TDEngineDataChecker {
                argmap.getString("dest_db"));
         Statement st1 = conn1.createStatement();
         Statement st2 = conn2.createStatement();
-        List<String> tables = TDEngineHelperV2.getSTableNames(st1);
+        List<String> reglist = new ArrayList<>();
+        Map<String, List<String>> stablemap = new HashMap<>();
+        reglist.addAll(stablemap.keySet());
+        TDEngineHelperV2.getTables(st1, reglist, stablemap);
         boolean ret = true;
         String regex = argmap.getString("table_filter");
         Pattern pattern = Pattern.compile(regex, Pattern.UNICODE_CASE | Pattern.CASE_INSENSITIVE);
         long tt1 = System.currentTimeMillis();
-        for (String tb : tables) {
+        boolean checkdebug = argmap.getBoolean("checkdebug");
+        int batch_cnt = argmap.getInt("batch_count");
+        int batch_sleep = argmap.getInt("batch_interval");
+        BatchParam bparam = new BatchParam(batch_cnt, batch_sleep, checkdebug);
+        for (String tb : reglist) {
             if (tb.equalsIgnoreCase(argmap.getString("cdctable"))) {
                 continue;
             }
@@ -87,8 +157,12 @@ public class TDEngineDataChecker {
             if (cnt1 < 0 || cnt2 < 0) {
                 continue;
             }
-            boolean res = checkTableStream_TDEngine_Klustron(
-                                                      st1, st2, tb);
+            boolean res = true;
+            if (stablemap.containsKey(tb)) {
+                res = check_STableStream_TDEngine_Klustron(st1, st2, tb, stablemap, bparam);
+            } else {
+                res = check_RegTableStream_TDEngine_Klustron(st1, st2, tb, bparam);
+            }
             if (res) {
                 System.out.printf("[%s] records are same!", tb);
             }
@@ -103,6 +177,65 @@ public class TDEngineDataChecker {
         conn2.close();
         return ret;
     }
+
+    // Using stream is much faster than without using stream.
+   public static boolean compareTablesNoCDC_TDEngineToKlustron(Namespace argmap) throws Exception {
+       Connection conn1 = TDEngineHelperV2.getTDEngineConnection(
+              argmap.getString("src_host"), argmap.getInt("src_port"),
+              argmap.getString("src_user"), argmap.getString("src_pass"),
+              argmap.getString("src_db"));
+       Connection conn2 = MysqlHelper.getMySQLConnection(
+              argmap.getString("dest_host"), argmap.getInt("dest_port"),
+              argmap.getString("dest_user"), argmap.getString("dest_pass"),
+              argmap.getString("dest_db"));
+       Statement st1 = conn1.createStatement();
+       Statement st2 = conn2.createStatement();
+       List<String> reglist = new ArrayList<>();
+       Map<String, List<String>> stablemap = new HashMap<>();
+       reglist.addAll(stablemap.keySet());
+       TDEngineHelperV2.getTables(st1, reglist, stablemap);
+       boolean ret = true;
+       String regex = argmap.getString("table_filter");
+       Pattern pattern = Pattern.compile(regex, Pattern.UNICODE_CASE | Pattern.CASE_INSENSITIVE);
+       long tt1 = System.currentTimeMillis();
+       boolean checkdebug = argmap.getBoolean("checkdebug");
+       int batch_cnt = argmap.getInt("batch_count");
+       int batch_sleep = argmap.getInt("batch_interval");
+       int table_diff = argmap.getInt("table_diff_max");
+       int total_diff = argmap.getInt("total_diff_max");
+       BatchParam bparam = new BatchParam(batch_cnt, batch_sleep, checkdebug);
+       DiffParam dparam = new DiffParam(table_diff, total_diff);
+       for (String tb : reglist) {
+           if (tb.equalsIgnoreCase(argmap.getString("cdctable"))) {
+               continue;
+           }
+           if (!pattern.matcher(tb).matches()) {
+               continue;
+           }
+           long t1 = System.currentTimeMillis();
+           System.out.printf("checking stable %s ...\n", tb);
+           int cnt1 = DatabaseUtil.getRecordCount(st1, tb);
+           int cnt2 = DatabaseUtil.getRecordCount(st2, tb);
+           System.out.printf("[%s] records in source:%d, records in target:%d\n", tb, cnt1, cnt2);
+           if (cnt1 < 0 || cnt2 < 0) {
+               continue;
+           }
+           if (stablemap.containsKey(tb)) {
+               compare_STableStream_TDEngine_Klustron(st1, st2, tb, stablemap, bparam, dparam);
+           } else {
+               compare_RegTableStream_TDEngine_Klustron(st1, st2, tb, bparam, dparam);
+           }
+           long t2 = System.currentTimeMillis();
+           System.out.printf("[%s] taking %d milliseconds\n", tb, (t2-t1));
+       }
+       long tt2 = System.currentTimeMillis();
+       System.out.printf("total time: %d seconds\n", (tt2-tt1)/1000);
+       st1.close();
+       st2.close();
+       conn1.close();
+       conn2.close();
+       return ret;
+   }
 
     // Using stream is much faster than without using stream.
     public static boolean ckeckTablesNoCDC_KlustronToTDEngine(Namespace argmap) throws Exception {
@@ -139,6 +272,10 @@ public class TDEngineDataChecker {
         parser.addArgument("--checkdebug").help("whether to turn on check operation debug").action(storeTrue());
         //parser.addArgument("--start").help("start time").required(true);
         //parser.addArgument("--end").help("end time").required(true);
+        parser.addArgument("--batch_count").help("The records checked in a batch").type(Integer.class).setDefault(-1);
+        parser.addArgument("--batch_interval").help("The interval between batches").type(Integer.class).setDefault(-1);
+        parser.addArgument("--table_diff_max").help("Max different records shown for a table").type(Integer.class).setDefault(10);
+        parser.addArgument("--total_diff_max").help("Max different records shown in total").type(Integer.class).setDefault(100);
         parser.addArgument("--table_filter").help("tables for check, use regular expression").setDefault(".*");
 
         Namespace res = parser.parseArgs(args);
