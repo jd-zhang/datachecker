@@ -103,4 +103,14 @@ public class DatabaseUtil {
         }
         return String.join(",", canonList);
     }
+
+    public static ResultSet getResultSet(Statement st, String sql) {
+        ResultSet rs = null;
+        try {
+            rs = st.executeQuery(sql);
+        } catch (Exception ex) {
+            ex.printStackTrace();
+        }
+        return rs;
+    }
 }

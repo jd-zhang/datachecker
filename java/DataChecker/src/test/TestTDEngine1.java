@@ -147,7 +147,8 @@ public class TestTDEngine1 {
         int limit = 100;
         BatchParam bparam = null;
         DiffParam dparam = new DiffParam(100, 1000000);
-        int diff = TDEngineHelperV2.compare_TDEngine_Klustron(rs1, rs2, bparam, dparam);
+        int diff = TDEngineHelperV2.compare_TDEngine_Klustron(rs1,
+                  tbname, rs2, tbname, bparam, dparam);
         if (diff == 0) {
             System.out.printf("Records are same\n");
         } else if (diff >= limit) {

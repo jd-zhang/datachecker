@@ -51,7 +51,8 @@ public class TestMysqlInfo1 {
         // test1(args);
         // test2("192.168.0.22", 3306, "root", "james123", "ystest", "erp_request_log");
         // test2("192.168.0.22", 3306, "root", "james123", "ystest", "erp_.*");
-        test2("192.168.0.22", 3306, "root", "james123", "ystest", "supp_.*");
+        //test2("192.168.0.22", 3306, "root", "james123", "ystest", "supp_.*");
+        test2("192.168.0.15", 19422, "abc", "abc", "device_shenzhen", "meter.*");
     }
 
 }

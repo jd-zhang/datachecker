@@ -29,30 +29,39 @@ public class TDEngineDataChecker {
     // it takes 225 seconds to compare 64 million records.
     public static boolean check_STableStream_TDEngine_Klustron(
         Statement st1, Statement st2, String stable_name,
-        Map<String, List<String>> stablemap, BatchParam bparam)
+        Map<String, List<String>> stablemap, BatchParam bparam, DebugParam dbgparam)
             throws SQLException, IOException, InterruptedException {
         List<String> subtbs = stablemap.get(stable_name);
         String[] tagcols = TDEngineHelperV2.getTagColumnNamesArray(st1, stable_name);
         boolean ret = true;
         for (String subtb: subtbs) {
-            String cond = TDEngineHelperV2.generateWhere(null, tagcols);
+            if (dbgparam.isCheckDebug()) {
+                System.out.printf("checking table %s\n", subtb);
+            }
+            String sql = String.format("select %s from %s", String.join(",", tagcols), subtb);
+            // System.out.printf("sql:%s\n", sql);
+            ResultSet tmprs = DatabaseUtil.getResultSet(st1, sql);
+            String cond = TDEngineHelperV2.generateWhere(tmprs, tagcols);
+            tmprs.close();
             List<String> subcols = TDEngineHelperV2.getColumnNamesList(st1, subtb);
             String sql1 = String.format("select * from %s", subtb);
             String sql2 = String.format("select %s from %s where %s order by %s",
                                         String.join(",", subcols), stable_name, cond, subcols.get(0));
+            // System.out.printf("sql2:%s\n", sql2);
             ResultSet rs1 = st1.executeQuery(sql1);
             ResultSet rs2 = st2.executeQuery(sql2);
             CheckResult res = TDEngineHelperV2.check_TDEngine_Klustron(rs1, subtb, rs2, stable_name, bparam);
             if (!res.isSame()) {
                 ret = false;
                 System.out.println(res.getInfo());
+                break; // just for debugging.
             }
         }
         return ret;
     }
 
     public static boolean check_RegTableStream_TDEngine_Klustron(Statement st1,
-            Statement st2, String table_name, BatchParam bparam)
+            Statement st2, String table_name, BatchParam bparam, DebugParam dbgparam)
             throws SQLException, IOException, InterruptedException {
         boolean ret = true;
         List<String> cols = TDEngineHelperV2.getColumnNamesList(st1,
@@ -76,7 +85,7 @@ public class TDEngineDataChecker {
     // it takes 225 seconds to compare 64 million records.
     public static void compare_STableStream_TDEngine_Klustron(
         Statement st1, Statement st2, String stable_name,
-        Map<String, List<String>> stablemap, BatchParam bparam, DiffParam dparam)
+        Map<String, List<String>> stablemap, BatchParam bparam, DiffParam dparam, DebugParam dbgparam)
             throws SQLException, IOException, InterruptedException {
         List<String> subtbs = stablemap.get(stable_name);
         String[] tagcols = TDEngineHelperV2.getTagColumnNamesArray(st1, stable_name);
@@ -95,7 +104,7 @@ public class TDEngineDataChecker {
     }
 
     public static void compare_RegTableStream_TDEngine_Klustron(Statement st1,
-            Statement st2, String table_name, BatchParam bparam, DiffParam dparam)
+            Statement st2, String table_name, BatchParam bparam, DiffParam dparam, DebugParam dbgparam)
             throws SQLException, IOException, InterruptedException {
         List<String> cols = TDEngineHelperV2.getColumnNamesList(st1,
                                                                 table_name);
@@ -132,16 +141,22 @@ public class TDEngineDataChecker {
         Statement st2 = conn2.createStatement();
         List<String> reglist = new ArrayList<>();
         Map<String, List<String>> stablemap = new HashMap<>();
-        reglist.addAll(stablemap.keySet());
         TDEngineHelperV2.getTables(st1, reglist, stablemap);
+        System.out.printf("reglist:%s\n", reglist.toString());
+        //System.out.printf("stablemap:%s\n", stablemap.toString());
+        reglist.addAll(stablemap.keySet());
         boolean ret = true;
         String regex = argmap.getString("table_filter");
         Pattern pattern = Pattern.compile(regex, Pattern.UNICODE_CASE | Pattern.CASE_INSENSITIVE);
         long tt1 = System.currentTimeMillis();
         boolean checkdebug = argmap.getBoolean("checkdebug");
+        boolean stoponfirst = argmap.getBoolean("stop_on_first");
         int batch_cnt = argmap.getInt("batch_count");
         int batch_sleep = argmap.getInt("batch_interval");
+        DebugParam dbgparam = new DebugParam(checkdebug, stoponfirst);
         BatchParam bparam = new BatchParam(batch_cnt, batch_sleep, checkdebug);
+
+        System.out.printf("check list:%s\n", reglist.toString());
         for (String tb : reglist) {
             if (tb.equalsIgnoreCase(argmap.getString("cdctable"))) {
                 continue;
@@ -159,15 +174,18 @@ public class TDEngineDataChecker {
             }
             boolean res = true;
             if (stablemap.containsKey(tb)) {
-                res = check_STableStream_TDEngine_Klustron(st1, st2, tb, stablemap, bparam);
+                res = check_STableStream_TDEngine_Klustron(st1, st2, tb, stablemap, bparam, dbgparam);
             } else {
-                res = check_RegTableStream_TDEngine_Klustron(st1, st2, tb, bparam);
+                res = check_RegTableStream_TDEngine_Klustron(st1, st2, tb, bparam, dbgparam);
             }
             if (res) {
-                System.out.printf("[%s] records are same!", tb);
+                System.out.printf("[%s] records are same!\n", tb);
             }
             long t2 = System.currentTimeMillis();
             System.out.printf("[%s] taking %d milliseconds\n", tb, (t2-t1));
+            if (!res) { // for debugging
+                break;
+            }
         }
         long tt2 = System.currentTimeMillis();
         System.out.printf("total time: %d seconds\n", (tt2-tt1)/1000);
@@ -192,19 +210,21 @@ public class TDEngineDataChecker {
        Statement st2 = conn2.createStatement();
        List<String> reglist = new ArrayList<>();
        Map<String, List<String>> stablemap = new HashMap<>();
-       reglist.addAll(stablemap.keySet());
        TDEngineHelperV2.getTables(st1, reglist, stablemap);
+       reglist.addAll(stablemap.keySet());
        boolean ret = true;
        String regex = argmap.getString("table_filter");
        Pattern pattern = Pattern.compile(regex, Pattern.UNICODE_CASE | Pattern.CASE_INSENSITIVE);
        long tt1 = System.currentTimeMillis();
        boolean checkdebug = argmap.getBoolean("checkdebug");
+       boolean stoponfirst = argmap.getBoolean("stop_on_first");
        int batch_cnt = argmap.getInt("batch_count");
        int batch_sleep = argmap.getInt("batch_interval");
        int table_diff = argmap.getInt("table_diff_max");
        int total_diff = argmap.getInt("total_diff_max");
        BatchParam bparam = new BatchParam(batch_cnt, batch_sleep, checkdebug);
        DiffParam dparam = new DiffParam(table_diff, total_diff);
+       DebugParam dbgparam = new DebugParam(checkdebug, stoponfirst);
        for (String tb : reglist) {
            if (tb.equalsIgnoreCase(argmap.getString("cdctable"))) {
                continue;
@@ -221,9 +241,9 @@ public class TDEngineDataChecker {
                continue;
            }
            if (stablemap.containsKey(tb)) {
-               compare_STableStream_TDEngine_Klustron(st1, st2, tb, stablemap, bparam, dparam);
+               compare_STableStream_TDEngine_Klustron(st1, st2, tb, stablemap, bparam, dparam, dbgparam);
            } else {
-               compare_RegTableStream_TDEngine_Klustron(st1, st2, tb, bparam, dparam);
+               compare_RegTableStream_TDEngine_Klustron(st1, st2, tb, bparam, dparam, dbgparam);
            }
            long t2 = System.currentTimeMillis();
            System.out.printf("[%s] taking %d milliseconds\n", tb, (t2-t1));
@@ -245,10 +265,10 @@ public class TDEngineDataChecker {
     public static Namespace parseArgs(String prog, String[] args) throws ArgumentParserException{
         ArgumentParser parser = ArgumentParsers.newFor(prog)
                 .build().description("Specify the arguments.");
-        parser.addArgument("--cdc").help("cdc addresses").setDefault("192.168.0.16:18001");
-        parser.addArgument("--metadbs").help("meta addresses").setDefault("192.168.0.16:6030");
+        parser.addArgument("--cdc").help("cdc addresses").setDefault("192.168.0.15:19702");
+        parser.addArgument("--metadbs").help("meta addresses").setDefault("192.168.0.21:6030");
         parser.addArgument("--job_name").help("job name").setDefault("tdengine");
-        parser.addArgument("--dump_tables").help("tables to dump").setDefault("cdcdb.*");
+        parser.addArgument("--dump_tables").help("tables to dump").setDefault("device_shenzhen.meter_eu");
         parser.addArgument("--cdctable").help("the cdc dump state table name").setDefault("kunlun_cdc_dump_state");
         parser.addArgument("--src_host").help("source host/ip").setDefault("klustron-test9");
         parser.addArgument("--src_port").help("source port")
@@ -256,9 +276,9 @@ public class TDEngineDataChecker {
         parser.addArgument("--src_user").help("source user").setDefault("root");
         parser.addArgument("--src_pass").help("source password").setDefault("taosdata");
         parser.addArgument("--src_db").help("source database name").setDefault("device_shenzhen");
-        parser.addArgument("--dest_host").help("destination host/ip").setDefault("192.168.0.21");
+        parser.addArgument("--dest_host").help("destination host/ip").setDefault("192.168.0.15");
         parser.addArgument("--dest_port").help("destination port(MySQL protocol)")
-            .type(Integer.class).setDefault(47002);
+            .type(Integer.class).setDefault(19422);
         parser.addArgument("--dest_user").help("destination user").setDefault("abc");
         parser.addArgument("--dest_pass").help("destination password").setDefault("abc");
         parser.addArgument("--dest_db").help("klustron database name").setDefault("device_shenzhen");
@@ -270,6 +290,7 @@ public class TDEngineDataChecker {
         parser.addArgument("--debug").help("whether to turn on all debug").action(storeTrue());
         parser.addArgument("--cdcdebug").help("whether to turn on cdc operation debug").action(storeTrue());
         parser.addArgument("--checkdebug").help("whether to turn on check operation debug").action(storeTrue());
+        parser.addArgument("--stop_on_first").help("whether to turn on check operation debug").action(storeTrue());
         //parser.addArgument("--start").help("start time").required(true);
         //parser.addArgument("--end").help("end time").required(true);
         parser.addArgument("--batch_count").help("The records checked in a batch").type(Integer.class).setDefault(-1);

@@ -176,6 +176,10 @@ public class TDEngineHelperV2 {
     public static String generateWhere(ResultSet tdrs, String[] cols) throws SQLException {
         String[] conds = new String[cols.length];
         ResultSetMetaData rsmeta = tdrs.getMetaData();
+        boolean hasrec = tdrs.next();
+        if (!hasrec) {
+            throw new SQLException("Bad result to genereate where condition");
+        }
         for (int i = 1; i <= cols.length; i++) {
             int type = rsmeta.getColumnType(i);
             switch(type) {
@@ -204,7 +208,7 @@ public class TDEngineHelperV2 {
                     if (str == null) {
                         str = "NULL";
                     }
-                    conds[i-1] = String.format("%s='%s'", cols[i-1], str);
+                    conds[i-1] = String.format("%s collate utf8mb4_bin ='%s' ", cols[i-1], str);
                     break;
             }
         }
@@ -212,7 +216,8 @@ public class TDEngineHelperV2 {
     }
 
     public static boolean checkRecord_TDEngine_Klustron(ResultSet rs1, ResultSet rs2,
-                                                        int[] types)  throws SQLException {
+                                                        int[] types, String[] colnames, boolean debug)
+                                                                throws SQLException {
         for (int i = 1; i <= types.length; i++) {
             int t = types[i-1];
             switch(t) {
@@ -223,6 +228,9 @@ public class TDEngineHelperV2 {
                     long iv1 = rs1.getLong(i);
                     long iv2 = rs2.getLong(i);
                     if (iv1 != iv2) {
+                        if (debug) {
+                            System.out.printf("diff colum name:%s\n", colnames[i-1]);
+                        }
                         return false;
                     }
                     break;
@@ -231,6 +239,9 @@ public class TDEngineHelperV2 {
                     double dv1 = rs1.getDouble(i);
                     double dv2 = rs2.getDouble(i);
                     if (dv1 != dv2) {
+                        if (debug) {
+                            System.out.printf("diff colum name:%s\n", colnames[i-1]);
+                        }
                         return false;
                     }
                     break;
@@ -238,6 +249,9 @@ public class TDEngineHelperV2 {
                     boolean bv1 = rs1.getBoolean(i);
                     boolean bv2 = rs2.getBoolean(i);
                     if (bv1 != bv2) {
+                        if (debug) {
+                            System.out.printf("diff colum name:%s\n", colnames[i-1]);
+                        }
                         return false;
                     }
                     break;
@@ -245,6 +259,9 @@ public class TDEngineHelperV2 {
                     Timestamp tsv1 = rs1.getTimestamp(i);
                     Timestamp tsv2 = rs2.getTimestamp(i);
                     if (!SqlResultComparator.checkTimestamp(tsv1, tsv2)) {
+                        if (debug) {
+                            System.out.printf("diff colum name:%s\n", colnames[i-1]);
+                        }
                         return false;
                     }
                     break;
@@ -254,6 +271,9 @@ public class TDEngineHelperV2 {
                     String nstrv1 = rs1.getNString(i);
                     String nstrv2 = rs2.getString(i);
                     if (!SqlResultComparator.checkString(nstrv1, nstrv2)) {
+                        if (debug) {
+                            System.out.printf("diff colum name:%s\n", colnames[i-1]);
+                        }
                         return false;
                     }
                     break;
@@ -263,6 +283,9 @@ public class TDEngineHelperV2 {
                     String strv1 = rs1.getString(i);
                     String strv2 = rs1.getString(i);
                     if (!SqlResultComparator.checkString(strv1, strv2)) {
+                        if (debug) {
+                            System.out.printf("diff colum name:%s\n", colnames[i-1]);
+                        }
                         return false;
                     }
                     break;
@@ -293,7 +316,7 @@ public class TDEngineHelperV2 {
                 continue;
             }
             prevts2 = ts2;
-            same = checkRecord_TDEngine_Klustron(rs1, rs2, coltypes);
+            same = checkRecord_TDEngine_Klustron(rs1, rs2, coltypes, colnames1, true);
             if (!same) {
                   String recstr1 = SqlResultHelper.getRecordAsString(rs1, colnames1, false);
                   String recstr2 = SqlResultHelper.getRecordAsString(rs2, colnames2, false);
