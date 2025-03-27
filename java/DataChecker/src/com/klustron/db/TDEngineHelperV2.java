@@ -194,7 +194,12 @@ public class TDEngineHelperV2 {
                     conds[i-1] = String.format("%s=%f", cols[i-1], tdrs.getDouble(i));
                     break;
                 case Types.NCHAR:
-                    conds[i-1] = String.format("%s='%s'", cols[i-1], tdrs.getNString(i));
+                    String nstr1 = tdrs.getNString(i);
+                    if (nstr1 == null || tdrs.wasNull()) {
+                        conds[i-1] = String.format("%s is NULL", cols[i-1]);
+                    } else {
+                        conds[i-1] = String.format("%s='%s'", cols[i-1], nstr1);
+                    }
                     break;
                 case Types.BOOLEAN:
                     conds[i-1] = String.format("%s=%s", cols[i-1], tdrs.getString(i));
@@ -205,10 +210,11 @@ public class TDEngineHelperV2 {
                 case Types.LONGNVARCHAR:
                 case Types.OTHER:
                     String str = tdrs.getString(i);
-                    if (str == null) {
-                        str = "NULL";
+                    if (str == null || tdrs.wasNull()) {
+                        conds[i-1] = String.format("%s is NULL", cols[i-1]);
+                    } else {
+                        conds[i-1] = String.format("%s collate utf8mb4_bin ='%s' ", cols[i-1], str);
                     }
-                    conds[i-1] = String.format("%s collate utf8mb4_bin ='%s' ", cols[i-1], str);
                     break;
             }
         }
