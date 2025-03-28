@@ -93,7 +93,7 @@ public class MySQLDataChecker {
     // it takes 2300+ seconds to compare 64 million records table.
     public static CheckResult checkTable(Statement st1, Statement st2,
                                                                  String table_name, long cnt1,
-                                                                 long cnt2, long limit, BatchParam bparam)
+                                                                 long cnt2, long limit, CommonCheckParam param)
             throws SQLException, IOException, InterruptedException {
         List<String> columns = MysqlHelper.getColumnNames(st1, table_name);
         List<String> primaries = MysqlHelper.getPrimaryKeyList(st1, table_name);
@@ -118,7 +118,7 @@ public class MySQLDataChecker {
             ResultSet rs1 = MysqlHelper.getResultSet(st1, table_name, cols, orderby, limit, curoff);
             ResultSet rs2 = MysqlHelper.getResultSet(st2, table_name, cols, orderby, limit, curoff);
             curoff += limit;
-            res = SqlResultComparator.check_MySQL_Klustron(rs1, rs2, bparam);
+            res = SqlResultComparator.check_MySQL_Klustron(rs1, rs2, param);
             rs1.close();
             rs2.close();
             if (!res.isSame()) {
@@ -137,7 +137,7 @@ public class MySQLDataChecker {
     // This use stream to read records, it is much faster.
     // it takes 225 seconds to compare 64 million records.
     public static CheckResult checkTableStream(Statement st1, Statement st2,
-                                                                 String table_name, BatchParam bparam)
+                                                                 String table_name, CommonCheckParam param)
             throws SQLException, IOException, InterruptedException {
         List<String> columns = MysqlHelper.getColumnNames(st1, table_name);
         List<String> primaries = MysqlHelper.getPrimaryKeyList(st1, table_name);
@@ -156,7 +156,7 @@ public class MySQLDataChecker {
                                                  orderby);
             rs2 = MysqlHelper.getResultSetStream(st2, table_name, cols,
                                                  orderby);
-            res = SqlResultComparator.check_MySQL_Klustron(rs1, rs2, bparam);
+            res = SqlResultComparator.check_MySQL_Klustron(rs1, rs2, param);
         } catch (Exception ex) {
             // No op
         }
@@ -177,7 +177,7 @@ public class MySQLDataChecker {
     // it takes 225 seconds to compare 64 million records.
     public static CheckResult diffTableStream(
         Statement st1, Statement st2, String table_name,
-        BatchParam bparam, DiffParam dparam)
+        CommonCheckParam param)
             throws SQLException, IOException, InterruptedException {
         List<String> columns = MysqlHelper.getColumnNames(st1, table_name);
         List<String> primaries = MysqlHelper.getPrimaryKeyList(st1, table_name);
@@ -196,7 +196,7 @@ public class MySQLDataChecker {
                                                  orderby);
             rs2 = MysqlHelper.getResultSetStream(st2, table_name, cols,
                                                  orderby);
-            int cnt = SqlResultComparator.compare_MySQL_Klustron(rs1, rs2, bparam, dparam);
+            int cnt = SqlResultComparator.compare_MySQL_Klustron(rs1, rs2, param);
             if (cnt == 0) {
                 res = new CheckResult(true, "Records are same");
             } else {
@@ -271,12 +271,9 @@ public class MySQLDataChecker {
         boolean ret = true;
         long tt1 = System.currentTimeMillis();
         long tnum1 = 0, tnum2 = 0;
-        boolean checkdebug = argmap.getBoolean("checkdebug");
         String regex = argmap.getString("table_filter");
         Pattern pattern = Pattern.compile(regex, Pattern.UNICODE_CASE | Pattern.CASE_INSENSITIVE);
-        int batch_cnt = argmap.getInt("batch_count");
-        int batch_sleep = argmap.getInt("batch_interval");
-        BatchParam bparam = new BatchParam(batch_cnt, batch_sleep, checkdebug);
+        CommonCheckParam param = CommonCheckParam.fromNameSpace(argmap);
         for (String tb : tables) {
             if (tb.equalsIgnoreCase(argmap.getString("cdctable"))) {
                 continue;
@@ -285,7 +282,7 @@ public class MySQLDataChecker {
                 continue;
             }
             long t1 = System.currentTimeMillis();
-            if (checkdebug) {
+            if (param.isCheckDebug()) {
                 System.out.printf("checking table %s ...\n", tb);
             }
             int cnt1 = DatabaseUtil.getRecordCount(st1, tb);
@@ -296,26 +293,26 @@ public class MySQLDataChecker {
             if (cnt2 >= 0) {
                 tnum2 += cnt2;
             }
-            if (checkdebug || cnt1 < 0 || cnt2 < 0) {
+            if (param.isCheckDebug() || cnt1 < 0 || cnt2 < 0) {
                 System.out.printf("[%s] records in source:%d, records in target:%d\n", tb, cnt1, cnt2);
             }
             if (cnt1 < 0 || cnt2 < 0) {
                 continue;
             }
             // SqlResultComparator.CheckResult res = compareTableStream(st1, st2, tb);
-            CheckResult res = checkTableStream(st1, st2, tb, bparam);
+            CheckResult res = checkTableStream(st1, st2, tb, param);
             if (res != null) {
                 if (!res.isSame()) {
                     ret = false;
                     System.out.printf("[%s] %s\n", tb, res.getInfo());
-                } else if (checkdebug) {
+                } else if (param.isCheckDebug()) {
                     System.out.printf("[%s] %s\n", tb, res.getInfo());
                 }
             } else {
                 ret = false;
             }
             long t2 = System.currentTimeMillis();
-            if (checkdebug) {
+            if (param.isCheckDebug()) {
                 System.out.printf("[%s] taking %d milliseconds\n", tb, (t2-t1));
             }
         }
@@ -347,15 +344,9 @@ public class MySQLDataChecker {
         boolean ret = true;
         long tt1 = System.currentTimeMillis();
         long tnum1 = 0, tnum2 = 0;
-        boolean checkdebug = argmap.getBoolean("checkdebug");
         String regex = argmap.getString("table_filter");
         Pattern pattern = Pattern.compile(regex, Pattern.UNICODE_CASE | Pattern.CASE_INSENSITIVE);
-        int batch_cnt = argmap.getInt("batch_count");
-        int batch_sleep = argmap.getInt("batch_interval");
-        int table_diff = argmap.getInt("table_diff_max");
-        int total_diff = argmap.getInt("total_diff_max");
-        BatchParam bparam = new BatchParam(batch_cnt, batch_sleep, checkdebug);
-        DiffParam dparam = new DiffParam(table_diff, total_diff);
+        CommonCheckParam param = CommonCheckParam.fromNameSpace(argmap);
         for (String tb : tables) {
             if (tb.equalsIgnoreCase(argmap.getString("cdctable"))) {
                 continue;
@@ -364,7 +355,7 @@ public class MySQLDataChecker {
                 continue;
             }
             long t1 = System.currentTimeMillis();
-            if (checkdebug) {
+            if (param.isCheckDebug()) {
                 System.out.printf("checking table %s ...\n", tb);
             }
             int cnt1 = DatabaseUtil.getRecordCount(st1, tb);
@@ -375,29 +366,29 @@ public class MySQLDataChecker {
             if (cnt2 >= 0) {
                 tnum2 += cnt2;
             }
-            if (checkdebug || cnt1 < 0 || cnt2 < 0) {
+            if (param.isCheckDebug() || cnt1 < 0 || cnt2 < 0) {
                 System.out.printf("[%s] records in source:%d, records in target:%d\n", tb, cnt1, cnt2);
             }
             if (cnt1 < 0 || cnt2 < 0) {
                 continue;
             }
             // SqlResultComparator.CheckResult res = compareTableStream(st1, st2, tb);
-            CheckResult res = diffTableStream(st1, st2, tb, bparam, dparam);
+            CheckResult res = diffTableStream(st1, st2, tb, param);
             if (res != null) {
                 if (!res.isSame()) {
                     ret = false;
                     System.out.printf("[%s] %s\n", tb, res.getInfo());
-                } else if (checkdebug) {
+                } else if (param.isCheckDebug()) {
                     System.out.printf("[%s] %s\n", tb, res.getInfo());
                 }
             } else {
                 ret = false;
             }
             long t2 = System.currentTimeMillis();
-            if (checkdebug) {
+            if (param.isCheckDebug()) {
                 System.out.printf("[%s] taking %d milliseconds\n", tb, (t2-t1));
             }
-            if (dparam.shouldStop()) {
+            if (param.shouldStop()) {
                 System.out.printf("Too many different records found, stop now!\n");
                 break;
             }
@@ -440,6 +431,7 @@ public class MySQLDataChecker {
         parser.addArgument("--debug").help("whether to turn on all debug").action(storeTrue());
         parser.addArgument("--cdcdebug").help("whether to turn on cdc operation debug").action(storeTrue());
         parser.addArgument("--checkdebug").help("whether to turn on check operation debug").action(storeTrue());
+        parser.addArgument("--stop_on_first").help("whether to turn on check operation debug").action(storeTrue());
         parser.addArgument("--batch_count").help("The records checked in a batch").type(Integer.class).setDefault(-1);
         parser.addArgument("--batch_interval").help("The interval between batches").type(Integer.class).setDefault(-1);
         parser.addArgument("--table_diff_max").help("Max different records shown for a table").type(Integer.class).setDefault(10);

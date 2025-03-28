@@ -13,8 +13,7 @@ import java.text.Collator;
 import java.util.Arrays;
 import java.util.Map;
 
-import com.klustron.BatchParam;
-import com.klustron.DiffParam;
+import com.klustron.CommonCheckParam;
 
 public class SqlResultComparator {
 
@@ -416,7 +415,7 @@ public class SqlResultComparator {
     }
 
     public static CheckResult check_MySQL_Klustron(ResultSet rs1, ResultSet rs2,
-                                                   BatchParam bparam) throws SQLException {
+                                                   CommonCheckParam param) throws SQLException {
         String[] columns = DatabaseUtil.getColumnNameArray(rs1);
         int[] colTypes = DatabaseUtil.getColumnTypeArray(rs2);
         boolean isSame = true;
@@ -424,8 +423,8 @@ public class SqlResultComparator {
         while(true) {
             boolean has1 = rs1.next();
             boolean has2 = rs2.next();
-            bparam.incrCount();
-            bparam.handleSleep();
+            param.incrCount();
+            param.handleSleep();
             if (has1 && has2) {
                 isSame = checkRecord_MySQL_Klustron(rs1, rs2, colTypes);
                 if (!isSame) {
@@ -572,17 +571,17 @@ public class SqlResultComparator {
         return 0;
     }
 
-    public static int compare_MySQL_Klustron(ResultSet rs1, ResultSet rs2, BatchParam bparam, DiffParam dparam) throws SQLException {
+    public static int compare_MySQL_Klustron(ResultSet rs1, ResultSet rs2, CommonCheckParam param) throws SQLException {
         int[] coltypes = DatabaseUtil.getColumnTypeArray(rs1);
         String[] colnames1 = DatabaseUtil.getColumnNameArray(rs1);
         String[] colnames2 = DatabaseUtil.getColumnNameArray(rs2);
         boolean has1 = rs1.next(), has2 = rs2.next();
         int diffcnt = 0;
-        int threshold = dparam.getTableMax();
+        int threshold = param.getTableMax();
         while (diffcnt < threshold && has1 && has2) {
             int cmp = compareRecord_MySQL_Klustron(rs1, rs2, coltypes);
-            bparam.incrCount();
-            bparam.handleSleep();
+            param.incrCount();
+            param.handleSleep();
             if (cmp < 0) {
                 String recstr = SqlResultHelper.getRecordAsString(rs1, colnames1, false);
                 System.out.printf("record exists in source, but not in target:%s\n", recstr);
@@ -603,18 +602,18 @@ public class SqlResultComparator {
             System.out.printf("record exists in source, but not in target:%s\n", recstr);
             has1 = rs1.next();
             diffcnt++;
-            bparam.incrCount();
-            bparam.handleSleep();
+            param.incrCount();
+            param.handleSleep();
         }
         while (diffcnt < threshold && has2) {
             String recstr = SqlResultHelper.getRecordAsString(rs2, colnames2, false);
             System.out.printf("record exists in target, but not in source:%s\n", recstr);
             has1 = rs2.next();
             diffcnt++;
-            bparam.incrCount();
-            bparam.handleSleep();
+            param.incrCount();
+            param.handleSleep();
         }
-        dparam.addToTotalMax(diffcnt);
+        param.addToTotalMax(diffcnt);
         return diffcnt;
     }
 
