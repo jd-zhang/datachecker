@@ -198,15 +198,15 @@ public class TDEngineV2DataChecker {
         List<String> reglist = new ArrayList<>();
         Map<String, List<String>> stablemap = new HashMap<>();
         TDEngineHelperV2.getTables(st1, reglist, stablemap);
-        System.out.printf("reglist:%s\n", reglist.toString());
-        //System.out.printf("stablemap:%s\n", stablemap.toString());
+        // System.out.printf("reglist:%s\n", reglist.toString());
+        // System.out.printf("stablemap:%s\n", stablemap.toString());
         reglist.addAll(stablemap.keySet());
         boolean ret = true;
         String regex = argmap.getString("table_filter");
         Pattern pattern = Pattern.compile(regex, Pattern.UNICODE_CASE | Pattern.CASE_INSENSITIVE);
         long tt1 = System.currentTimeMillis();
         TDEngineV2CheckParam param = TDEngineV2CheckParam.fromNamespace(argmap);
-        System.out.printf("check list:%s\n", reglist.toString());
+        // System.out.printf("check list:%s\n", reglist.toString());
         for (String tb : reglist) {
             if (tb.equalsIgnoreCase(argmap.getString("cdctable"))) {
                 continue;
