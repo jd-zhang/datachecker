@@ -26,6 +26,19 @@ public class DatabaseUtil {
         return -1;
     }
 
+    public static int getRecordCountUsingSQL(Statement st, String sql) throws SQLException {
+        try {
+            ResultSet rs = st.executeQuery(sql);
+            rs.next();
+            int res = rs.getInt(1);
+            rs.close();
+            return res;
+        } catch (Exception ex) {
+            System.out.println(ex.toString());
+        }
+        return -1;
+    }
+
     public static String[] getColumnNameArray(ResultSet rs) {
         try {
             ResultSetMetaData rsmeta = rs.getMetaData();
