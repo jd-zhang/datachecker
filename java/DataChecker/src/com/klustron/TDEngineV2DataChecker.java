@@ -50,7 +50,9 @@ public class TDEngineV2DataChecker {
                 System.out.printf("checking table %s\n", subtb);
             }
             String sql = String.format("select %s from %s", String.join(",", tagcols), subtb);
-            // System.out.printf("sql:%s\n", sql);
+            if (param.isSqlDebug()) {
+                System.out.printf("sql:%s\n", sql);
+            }
             ResultSet tmprs = DatabaseUtil.getResultSet(st1, sql);
             String cond = TDEngineHelperV2.generateWhere(tmprs, tagcols);
             tmprs.close();
@@ -66,7 +68,10 @@ public class TDEngineV2DataChecker {
                 sql2 = String.format("select %s from %s where %s and %s order by %s",
                                         String.join(",", subcols), stable_name, timewhere, cond, subcols.get(0));
             }
-            // System.out.printf("sql2:%s\n", sql2);
+            if (param.isSqlDebug()) {
+                System.out.printf("sql1:%s\n", sql1);
+                System.out.printf("sql2:%s\n", sql2);
+            }
             ResultSet rs1 = st1.executeQuery(sql1);
             ResultSet rs2 = st2.executeQuery(sql2);
             CheckResult res = TDEngineHelperV2.check_TDEngine_Klustron(rs1, subtb, rs2, stable_name, param);
@@ -98,6 +103,10 @@ public class TDEngineV2DataChecker {
                                     String.join(",", cols), table_name, timewhere,
                                     cols.get(0));
         }
+        if (param.isSqlDebug()) {
+            System.out.printf("sql1:%s\n", sql1);
+            System.out.printf("sql2:%s\n", sql2);
+        }
         ResultSet rs1 = st1.executeQuery(sql1);
         ResultSet rs2 = st2.executeQuery(sql2);
         CheckResult res = TDEngineHelperV2.check_TDEngine_Klustron(rs1,
@@ -119,7 +128,15 @@ public class TDEngineV2DataChecker {
         String[] tagcols = TDEngineHelperV2.getTagColumnNamesArray(st1, stable_name);
         List<String> cols = TDEngineHelperV2.getColumnNamesList(st1, stable_name);
         for (String subtb: subtbs) {
-            String cond = TDEngineHelperV2.generateWhere(null, tagcols);
+            if (param.isCheckDebug()) {
+                System.out.printf("checking table %s\n", subtb);
+            }
+            String sql = String.format("select %s from %s", String.join(",", tagcols), subtb);
+            if (param.isSqlDebug()) {
+                System.out.printf("sql:%s\n", sql);
+            }
+            ResultSet tmprs = DatabaseUtil.getResultSet(st1, sql);
+            String cond = TDEngineHelperV2.generateWhere(tmprs, tagcols);
             List<String> subcols = TDEngineHelperV2.getColumnNamesList(st1, subtb);
             String sql1 = null, sql2 = null;
             String timewhere = getTimeWhere(cols, param.getStartTime(), param.getEndTime());
@@ -131,6 +148,10 @@ public class TDEngineV2DataChecker {
                 sql1 = String.format("select * from %s where %s", subtb, timewhere);
                 sql2 = String.format("select %s from %s where %s and %s order by %s",
                                         String.join(",", subcols), stable_name, timewhere, cond, subcols.get(0));
+            }
+            if (param.isSqlDebug()) {
+                System.out.printf("sql1:%s\n", sql1);
+                System.out.printf("sql2:%s\n", sql2);
             }
             ResultSet rs1 = st1.executeQuery(sql1);
             ResultSet rs2 = st2.executeQuery(sql2);
@@ -215,7 +236,7 @@ public class TDEngineV2DataChecker {
                 continue;
             }
             long t1 = System.currentTimeMillis();
-            System.out.printf("checking stable %s ...\n", tb);
+            System.out.printf("checking table %s ...\n", tb);
             List<String> cols = TDEngineHelperV2.getColumnNamesList(st1, tb);
             String sql = getCountSQL(tb, param.getStartTime(), param.getEndTime(), cols);
             int cnt1 = DatabaseUtil.getRecordCountUsingSQL(st1, sql);
@@ -336,6 +357,7 @@ public class TDEngineV2DataChecker {
         parser.addArgument("--debug").help("whether to turn on all debug").action(storeTrue());
         parser.addArgument("--cdcdebug").help("whether to turn on cdc operation debug").action(storeTrue());
         parser.addArgument("--checkdebug").help("whether to turn on check operation debug").action(storeTrue());
+        parser.addArgument("--sqldebug").help("whether to turn on check sql debug").action(storeTrue());
         parser.addArgument("--stop_on_first").help("whether to turn on check operation debug").action(storeTrue());
         parser.addArgument("--start_time").help("start time(inclusive)").setDefault("NULL");
         parser.addArgument("--end_time").help("end time(inclusive)").setDefault("NULL");

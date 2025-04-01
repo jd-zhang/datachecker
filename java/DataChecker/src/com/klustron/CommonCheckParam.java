@@ -3,7 +3,9 @@ package com.klustron;
 import net.sourceforge.argparse4j.inf.Namespace;
 
 public class CommonCheckParam {
+    private boolean cdcdebug;
     private boolean checkdebug;
+    private boolean sqldebug;
     private boolean stop_on_first;
 
     private int batch_count;
@@ -15,7 +17,9 @@ public class CommonCheckParam {
     private int curdiff = 0;
 
     public CommonCheckParam() {
+        this.cdcdebug = false;
         this.checkdebug = true;
+        this.sqldebug = false;
         this.stop_on_first = true;
         this.batch_count = -1;
         this.batch_interval = 1000;
@@ -23,26 +27,49 @@ public class CommonCheckParam {
         this.total_diff_max = 100;
     }
 
-    public CommonCheckParam(boolean checkdebug,
+    public CommonCheckParam(
+            boolean cdcdebug,
+            boolean checkdebug,
+            boolean sqldebug,
             boolean stop_on_first,
             int batch_count,
             int batch_interval,
             int table_diff_max,
             int total_diff_max) {
         super();
+        this.cdcdebug = cdcdebug;
         this.checkdebug = checkdebug;
+        this.sqldebug = sqldebug;
         this.stop_on_first = stop_on_first;
         this.batch_count = batch_count;
         this.batch_interval = batch_interval;
         this.table_diff_max = table_diff_max;
         this.total_diff_max = total_diff_max;
     }
+
+    public boolean isCdcDebug() {
+        return this.cdcdebug;
+    }
+
+    public void setCdcDebug(boolean v) {
+        this.cdcdebug = v;
+    }
+
     public boolean isCheckDebug() {
         return checkdebug;
     }
     public void setCheckDebug(boolean checkdebug) {
         this.checkdebug = checkdebug;
     }
+
+    public boolean isSqlDebug() {
+        return this.sqldebug;
+    }
+
+    public void setSqlDebug(boolean v) {
+        this.sqldebug = v;
+    }
+
     public boolean isStopOnFirst() {
         return stop_on_first;
     }
@@ -96,14 +123,15 @@ public class CommonCheckParam {
     }
 
     public static CommonCheckParam fromNameSpace(Namespace argmap) {
+        boolean cdcdebug = argmap.getBoolean("cdcdebug");
         boolean checkdebug = argmap.getBoolean("checkdebug");
+        boolean sqldebug = argmap.getBoolean("sqldebug");
         boolean stoponfirst = argmap.getBoolean("stop_on_first");
         int batch_cnt = argmap.getInt("batch_count");
         int batch_sleep = argmap.getInt("batch_interval");
         int table_diff = argmap.getInt("table_diff_max");
         int total_diff = argmap.getInt("total_diff_max");
-        return new CommonCheckParam(checkdebug, stoponfirst,
+        return new CommonCheckParam(cdcdebug, checkdebug, sqldebug, stoponfirst,
             batch_cnt, batch_sleep, table_diff, total_diff);
     }
-
 }

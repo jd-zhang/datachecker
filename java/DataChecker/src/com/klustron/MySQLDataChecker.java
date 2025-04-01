@@ -431,6 +431,7 @@ public class MySQLDataChecker {
         parser.addArgument("--debug").help("whether to turn on all debug").action(storeTrue());
         parser.addArgument("--cdcdebug").help("whether to turn on cdc operation debug").action(storeTrue());
         parser.addArgument("--checkdebug").help("whether to turn on check operation debug").action(storeTrue());
+        parser.addArgument("--sqldebug").help("whether to turn on check sql debug").action(storeTrue());
         parser.addArgument("--stop_on_first").help("whether to turn on check operation debug").action(storeTrue());
         parser.addArgument("--batch_count").help("The records checked in a batch").type(Integer.class).setDefault(-1);
         parser.addArgument("--batch_interval").help("The interval between batches").type(Integer.class).setDefault(-1);
