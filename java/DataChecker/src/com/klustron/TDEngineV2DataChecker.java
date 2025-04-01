@@ -331,7 +331,7 @@ public class TDEngineV2DataChecker {
 
     public static Namespace parseArgs(String prog, String[] args) throws ArgumentParserException{
         ArgumentParser parser = ArgumentParsers.newFor(prog)
-                .build().description("Specify the arguments.");
+                .build().description("Specify the arguments.").defaultHelp(true);
         parser.addArgument("--cdc").help("cdc addresses").setDefault("192.168.0.15:19702");
         parser.addArgument("--metadbs").help("meta addresses").setDefault("192.168.0.21:6030");
         parser.addArgument("--job_name").help("job name").setDefault("tdengine");
