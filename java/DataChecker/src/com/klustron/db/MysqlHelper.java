@@ -69,6 +69,7 @@ public class MysqlHelper {
              Properties props = new Properties();
              props.setProperty("user", user);
              props.setProperty("password", password);
+             props.setProperty("jdbcCompliantTruncation", "false");
              // temporary solution, to avoid timezone issue in old versions, like 5.7.
              props.setProperty("serverTimezone", "Asia/Shanghai");
              String url = "jdbc:" + proto+"://" + host + ":" + port + "/" + dbname;
