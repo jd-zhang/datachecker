@@ -16,6 +16,8 @@ public class CommonCheckParam {
     private int total_diff_max;
     private int curdiff = 0;
 
+    private int doubleprecision;
+
     public CommonCheckParam() {
         this.cdcdebug = false;
         this.checkdebug = true;
@@ -25,6 +27,7 @@ public class CommonCheckParam {
         this.batch_interval = 1000;
         this.table_diff_max = 10;
         this.total_diff_max = 100;
+        this.doubleprecision = 15;
     }
 
     public CommonCheckParam(
@@ -35,7 +38,8 @@ public class CommonCheckParam {
             int batch_count,
             int batch_interval,
             int table_diff_max,
-            int total_diff_max) {
+            int total_diff_max,
+            int double_precision) {
         super();
         this.cdcdebug = cdcdebug;
         this.checkdebug = checkdebug;
@@ -45,6 +49,7 @@ public class CommonCheckParam {
         this.batch_interval = batch_interval;
         this.table_diff_max = table_diff_max;
         this.total_diff_max = total_diff_max;
+        this.doubleprecision = double_precision;
     }
 
     public boolean isCdcDebug() {
@@ -75,6 +80,14 @@ public class CommonCheckParam {
     }
     public void setStopOnFirst(boolean stop_on_first) {
         this.stop_on_first = stop_on_first;
+    }
+
+    public int getDoubleprecision() {
+        return doubleprecision;
+    }
+
+    public void setDoubleprecision(int doubleprecision) {
+        this.doubleprecision = doubleprecision;
     }
 
     public void incrCount() {
@@ -115,12 +128,15 @@ public class CommonCheckParam {
         curdiff += cnt;
     }
 
+
     public boolean shouldStop() {
         if (total_diff_max <= 0) {
             return false;
         }
         return curdiff >= total_diff_max;
     }
+
+
 
     public static CommonCheckParam fromNameSpace(Namespace argmap) {
         boolean cdcdebug = argmap.getBoolean("cdcdebug");
@@ -131,7 +147,8 @@ public class CommonCheckParam {
         int batch_sleep = argmap.getInt("batch_interval");
         int table_diff = argmap.getInt("table_diff_max");
         int total_diff = argmap.getInt("total_diff_max");
+        int double_precision = argmap.getInt("double_precision");
         return new CommonCheckParam(cdcdebug, checkdebug, sqldebug, stoponfirst,
-            batch_cnt, batch_sleep, table_diff, total_diff);
+            batch_cnt, batch_sleep, table_diff, total_diff, double_precision);
     }
 }

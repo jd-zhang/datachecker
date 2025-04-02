@@ -8,6 +8,7 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.sql.Timestamp;
 import java.sql.Types;
+import java.text.DecimalFormat;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -221,7 +222,9 @@ public class TDEngineHelperV2 {
     }
 
     public static boolean checkRecord_TDEngine_Klustron(ResultSet rs1, ResultSet rs2,
-                                                        int[] types, String[] colnames, boolean debug)
+                                                        int[] types, String[] colnames,
+                                                        DecimalFormat df,
+                                                        boolean debug)
                                                                 throws SQLException {
         for (int i = 1; i <= types.length; i++) {
             int t = types[i-1];
@@ -241,8 +244,8 @@ public class TDEngineHelperV2 {
                     break;
                 case Types.FLOAT:
                 case Types.DOUBLE:
-                    double dv1 = rs1.getDouble(i);
-                    double dv2 = rs2.getDouble(i);
+                    double dv1 = DatabaseUtil.reducePrecision(rs1.getDouble(i), df);
+                    double dv2 = DatabaseUtil.reducePrecision(rs2.getDouble(i), df);
                     if (dv1 != dv2) {
                         if (debug) {
                             System.out.printf("diff colum name:%s\n", colnames[i-1]);
@@ -304,7 +307,8 @@ public class TDEngineHelperV2 {
     // bparam is not used currently.
     public static CheckResult check_TDEngine_Klustron(ResultSet rs1, String subtb,
                                                       ResultSet rs2, String tbname,
-                                                      TDEngineV2CheckParam param) throws SQLException {
+                                                      TDEngineV2CheckParam param
+                                                      ) throws SQLException {
         int[] coltypes = DatabaseUtil.getColumnTypeArray(rs1);
         String[] colnames1 = DatabaseUtil.getColumnNameArray(rs1);
         String[] colnames2 = DatabaseUtil.getColumnNameArray(rs2);
@@ -312,6 +316,8 @@ public class TDEngineHelperV2 {
         boolean same = true;
         boolean has1 = rs1.next(), has2 = rs2.next();
         Timestamp prevts2 = null;
+        String fmt = String.format("0.%sE0", "#".repeat(param.getDoubleprecision() - 1));
+        DecimalFormat df = new DecimalFormat(fmt);
         while (has1 && has2) {
             Timestamp ts2 = rs2.getTimestamp(1);
             if (prevts2 != null && SqlResultComparator.checkTimestamp(ts2, prevts2)) {
@@ -321,7 +327,8 @@ public class TDEngineHelperV2 {
                 continue;
             }
             prevts2 = ts2;
-            same = checkRecord_TDEngine_Klustron(rs1, rs2, coltypes, colnames1, true);
+            same = checkRecord_TDEngine_Klustron(rs1, rs2, coltypes, colnames1,
+                                                 df, true);
             if (!same) {
                   String recstr1 = SqlResultHelper.getRecordAsString(rs1, colnames1, false);
                   String recstr2 = SqlResultHelper.getRecordAsString(rs2, colnames2, false);
@@ -348,7 +355,7 @@ public class TDEngineHelperV2 {
     }
 
     public static int compareRecord_TDEngine_Klustron(ResultSet rs1, ResultSet rs2,
-                                                        int[] types)  throws SQLException {
+                                                        int[] types, DecimalFormat df)  throws SQLException {
 
         for (int i = 1; i <= types.length; i++) {
             int t = types[i-1];
@@ -367,8 +374,8 @@ public class TDEngineHelperV2 {
                     break;
                 case Types.FLOAT:
                 case Types.DOUBLE:
-                    double dv1 = rs1.getDouble(i);
-                    double dv2 = rs2.getDouble(i);
+                    double dv1 = DatabaseUtil.reducePrecision(rs1.getDouble(i), df);
+                    double dv2 = DatabaseUtil.reducePrecision(rs2.getDouble(i), df);
                     cmp = Double.compare(dv1, dv2);
                     if (cmp != 0) {
                         return cmp;
@@ -429,6 +436,8 @@ public class TDEngineHelperV2 {
         boolean has1 = rs1.next(), has2 = rs2.next();
         Timestamp prev2 = null;
         int diffcnt = 0, threshold = param.getTableMax();
+        String fmt = String.format("0.%sE0", "#".repeat(param.getDoubleprecision() - 1));
+        DecimalFormat df = new DecimalFormat(fmt);
         while (diffcnt < threshold && has1 && has2) {
             Timestamp ts2 = rs2.getTimestamp(1);
             if (prev2 != null && ts2.equals(prev2)) {
@@ -436,7 +445,7 @@ public class TDEngineHelperV2 {
                 continue;
             }
             prev2 = ts2;
-            int cmp = compareRecord_TDEngine_Klustron(rs1, rs2, coltypes);
+            int cmp = compareRecord_TDEngine_Klustron(rs1, rs2, coltypes, df);
             if (cmp < 0) {
                 String recstr = SqlResultHelper.getRecordAsString(rs1, colnames1, false);
                 System.out.printf("[%s] record exists in source, but not in target:%s\n", tbname1, recstr);

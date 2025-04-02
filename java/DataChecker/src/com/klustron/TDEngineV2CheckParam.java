@@ -21,9 +21,10 @@ public class TDEngineV2CheckParam extends CommonCheckParam {
                                 int batch_interval,
                                 int table_diff_max,
                                 int total_diff_max,
+                                int double_precision,
                                 String start_time, String end_time) {
         super(cdcdebug, checkdebug, sqldebug, stop_on_first, batch_count,
-              batch_interval, table_diff_max, total_diff_max);
+              batch_interval, table_diff_max, total_diff_max, double_precision);
         this.start_time = start_time;
         this.end_time = end_time;
     }
@@ -55,7 +56,8 @@ public class TDEngineV2CheckParam extends CommonCheckParam {
         int total_diff = argmap.getInt("total_diff_max");
         String stt = argmap.getString("start_time");
         String ett = argmap.getString("end_time");
+        int double_precision = argmap.getInt("double_precision");
         return new TDEngineV2CheckParam(cdcdebug, checkdebug, sqldebug, stoponfirst, batch_cnt,
-            batch_sleep, table_diff, total_diff, stt, ett);
+            batch_sleep, table_diff, total_diff, double_precision, stt, ett);
     }
 }

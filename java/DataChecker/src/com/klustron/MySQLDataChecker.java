@@ -438,6 +438,7 @@ public class MySQLDataChecker {
         parser.addArgument("--table_diff_max").help("Max different records shown for a table").type(Integer.class).setDefault(10);
         parser.addArgument("--total_diff_max").help("Max different records shown in total").type(Integer.class).setDefault(100);
         parser.addArgument("--table_filter").help("tables for check, use regular expression").setDefault(".*");
+        parser.addArgument("--double_precision").help("The double precision").type(Integer.class).setDefault(15);
         Namespace res = parser.parseArgs(args);
         return res;
     }

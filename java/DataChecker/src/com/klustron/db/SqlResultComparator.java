@@ -10,6 +10,7 @@ import java.sql.Time;
 import java.sql.Timestamp;
 import java.sql.Types;
 import java.text.Collator;
+import java.text.DecimalFormat;
 import java.util.Arrays;
 import java.util.Map;
 
@@ -307,7 +308,8 @@ public class SqlResultComparator {
         return false;
     }
 
-    public static boolean checkRecord_MySQL_Klustron(ResultSet rs1, ResultSet rs2, int[] types) throws SQLException {
+    public static boolean checkRecord_MySQL_Klustron(ResultSet rs1, ResultSet rs2, int[] types,
+                                                     DecimalFormat df) throws SQLException {
         for (int i = 1; i <= types.length; i++) {
             int t = types[i-1];
             switch(t) {
@@ -325,8 +327,8 @@ public class SqlResultComparator {
                 case Types.DOUBLE:
                 case Types.DECIMAL:
                 case Types.NUMERIC:
-                    double dv1 = rs1.getDouble(i);
-                    double dv2 = rs2.getDouble(i);
+                    double dv1 = DatabaseUtil.reducePrecision(rs1.getDouble(i), df);
+                    double dv2 = DatabaseUtil.reducePrecision(rs2.getDouble(i), df);
                     if (dv1 != dv2) {
                         return false;
                     }
@@ -420,13 +422,15 @@ public class SqlResultComparator {
         int[] colTypes = DatabaseUtil.getColumnTypeArray(rs2);
         boolean isSame = true;
         String info = "Records are same";
+        String fmt = String.format("0.%sE0", "#".repeat(param.getDoubleprecision() - 1));
+        DecimalFormat df = new DecimalFormat(fmt);
         while(true) {
             boolean has1 = rs1.next();
             boolean has2 = rs2.next();
             param.incrCount();
             param.handleSleep();
             if (has1 && has2) {
-                isSame = checkRecord_MySQL_Klustron(rs1, rs2, colTypes);
+                isSame = checkRecord_MySQL_Klustron(rs1, rs2, colTypes, df);
                 if (!isSame) {
                     info = String.format(
                         "the record are different, record in source is:%s, record in target is:%s",
@@ -451,7 +455,8 @@ public class SqlResultComparator {
         return new CheckResult(isSame, info);
     }
 
-    public static int compareRecord_MySQL_Klustron(ResultSet rs1, ResultSet rs2, int[] types) throws SQLException {
+    public static int compareRecord_MySQL_Klustron(ResultSet rs1, ResultSet rs2,
+                                                   int[] types, DecimalFormat df) throws SQLException {
         for (int i = 1; i <= types.length; i++) {
             int t = types[i-1];
             int cmp = 0;
@@ -471,8 +476,8 @@ public class SqlResultComparator {
                 case Types.DOUBLE:
                 case Types.DECIMAL:
                 case Types.NUMERIC:
-                    double dv1 = rs1.getDouble(i);
-                    double dv2 = rs2.getDouble(i);
+                    double dv1 = DatabaseUtil.reducePrecision(rs1.getDouble(i), df);
+                    double dv2 = DatabaseUtil.reducePrecision(rs2.getDouble(i), df);
                     cmp = Double.compare(dv1, dv2);
                     if (cmp != 0) {
                         return cmp;
@@ -578,8 +583,10 @@ public class SqlResultComparator {
         boolean has1 = rs1.next(), has2 = rs2.next();
         int diffcnt = 0;
         int threshold = param.getTableMax();
+        String fmt = String.format("0.%sE0", "#".repeat(param.getDoubleprecision() - 1));
+        DecimalFormat df = new DecimalFormat(fmt);
         while (diffcnt < threshold && has1 && has2) {
-            int cmp = compareRecord_MySQL_Klustron(rs1, rs2, coltypes);
+            int cmp = compareRecord_MySQL_Klustron(rs1, rs2, coltypes, df);
             param.incrCount();
             param.handleSleep();
             if (cmp < 0) {

@@ -4,6 +4,7 @@ import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.text.DecimalFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -125,5 +126,10 @@ public class DatabaseUtil {
             ex.printStackTrace();
         }
         return rs;
+    }
+
+    public static double reducePrecision(double v, DecimalFormat df) {
+        String str1 = df.format(v);
+        return Double.parseDouble(str1);
     }
 }
