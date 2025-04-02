@@ -386,7 +386,7 @@ public class TDEngineV2DataChecker {
 
     public static void main(String[] args)  {
         try {
-            Namespace res = parseArgs("TDEngineDataChecker", args);
+            Namespace res = parseArgs("TDEngineV2DataChecker", args);
             // System.out.println(res);
             checkTablesNoCDC(res);
         } catch (Exception e) {

@@ -332,13 +332,13 @@ public class TDEngineHelperV2 {
             has1 = rs1.next();
             has2 = rs2.next();
         }
-        if (has1) {
+        if (has1 && !has2) {
             String recstr = SqlResultHelper.getRecordAsString(rs1, colnames1, false);
             info = String.format("[%s] record exists in source, but not in target:%s\n",
                                  subtb, recstr);
             same = false;
         }
-        if (has2) {
+        if (has2 && !has1) {
             String recstr = SqlResultHelper.getRecordAsString(rs2, colnames2, false);
             info = String.format("[%s] record exists in target, but not in source:%s\n",
                                  subtb, recstr);

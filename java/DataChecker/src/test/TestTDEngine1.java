@@ -14,6 +14,8 @@ import java.util.Map;
 import java.util.Properties;
 
 import com.klustron.TDEngineV2CheckParam;
+import com.klustron.db.DatabaseUtil;
+import com.klustron.db.MysqlHelper;
 import com.klustron.db.TDEngineHelperV2;
 import com.taosdata.jdbc.TSDBDriver;
 
@@ -324,10 +326,33 @@ public class TestTDEngine1 {
        conn1.close();
    }
 
+
     public static void test10() throws Exception {
         PrintStream ps = new PrintStream(new File("table_list"));
         test10sub("klustron-test9", 6030, "root", "taosdata", "device_shenzhen", ps);
         test10sub("kunlun-test10", 6030, "root", "taosdata", "log", System.out);
+    }
+
+    public static void test11() throws Exception {
+         Connection conn1 = TDEngineHelperV2.getTDEngineConnection("klustron-test9",
+                                                                   6030, "root", "taosdata", "device_shenzhen");
+         Connection conn2 = MysqlHelper.getMySQLConnection("192.168.0.18", 47002, "abc", "abc", "device_shenzhen");
+         Statement st1 = conn1.createStatement();
+         Statement st2 = conn2.createStatement();
+         ResultSet rs1 = st1.executeQuery("select *  from meter_tj where receive_time='2021-12-20 16:21:23.512000'");
+         ResultSet rs2 = st2.executeQuery("select *  from meter_tj where receive_time='2021-12-20 16:21:23.512000'");
+         int[] coltypes = DatabaseUtil.getColumnTypeArray(rs1);
+         String[] colnames = DatabaseUtil.getColumnNameArray(rs1);
+         rs1.next();
+         rs2.next();
+         boolean same = TDEngineHelperV2.checkRecord_TDEngine_Klustron(rs1, rs2, coltypes, colnames, true);
+
+         rs1.close();
+         rs2.close();
+         st1.close();
+         st2.close();
+         conn1.close();
+         conn2.close();
     }
 
     public static void main(String[] args) throws Exception {
@@ -336,7 +361,8 @@ public class TestTDEngine1 {
        // test7();
       //  test8();
        //test9("meter_eu");
-        test10();
+       // test10();
+        test11();
     }
 
 }
