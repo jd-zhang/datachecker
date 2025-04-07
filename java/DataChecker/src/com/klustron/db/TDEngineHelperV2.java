@@ -316,7 +316,7 @@ public class TDEngineHelperV2 {
         boolean same = true;
         boolean has1 = rs1.next(), has2 = rs2.next();
         Timestamp prevts2 = null;
-        String fmt = String.format("0.%sE0", "#".repeat(param.getDoubleprecision() - 1));
+        String fmt = String.format("0.%sE0", "#".repeat(param.getDoublePrecision() - 1));
         DecimalFormat df = new DecimalFormat(fmt);
         while (has1 && has2) {
             Timestamp ts2 = rs2.getTimestamp(1);
@@ -436,7 +436,7 @@ public class TDEngineHelperV2 {
         boolean has1 = rs1.next(), has2 = rs2.next();
         Timestamp prev2 = null;
         int diffcnt = 0, threshold = param.getTableMax();
-        String fmt = String.format("0.%sE0", "#".repeat(param.getDoubleprecision() - 1));
+        String fmt = String.format("0.%sE0", "#".repeat(param.getDoublePrecision() - 1));
         DecimalFormat df = new DecimalFormat(fmt);
         while (diffcnt < threshold && has1 && has2) {
             Timestamp ts2 = rs2.getTimestamp(1);

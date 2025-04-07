@@ -1,5 +1,6 @@
 package com.klustron;
 
+import net.sourceforge.argparse4j.inf.ArgumentParser;
 import net.sourceforge.argparse4j.inf.Namespace;
 
 public class TDEngineV2CheckParam extends CommonCheckParam {
@@ -22,9 +23,12 @@ public class TDEngineV2CheckParam extends CommonCheckParam {
                                 int table_diff_max,
                                 int total_diff_max,
                                 int double_precision,
+                                int thread_cnt,
+                                String filter,
                                 String start_time, String end_time) {
         super(cdcdebug, checkdebug, sqldebug, stop_on_first, batch_count,
-              batch_interval, table_diff_max, total_diff_max, double_precision);
+              batch_interval, table_diff_max, total_diff_max,
+              double_precision, thread_cnt, filter);
         this.start_time = start_time;
         this.end_time = end_time;
     }
@@ -57,7 +61,15 @@ public class TDEngineV2CheckParam extends CommonCheckParam {
         String stt = argmap.getString("start_time");
         String ett = argmap.getString("end_time");
         int double_precision = argmap.getInt("double_precision");
+        int threads = argmap.getInt("threads");
+        String filter = argmap.getString("table_filter");
         return new TDEngineV2CheckParam(cdcdebug, checkdebug, sqldebug, stoponfirst, batch_cnt,
-            batch_sleep, table_diff, total_diff, double_precision, stt, ett);
+            batch_sleep, table_diff, total_diff, double_precision, threads, filter, stt, ett);
+    }
+
+    public static void setArgumentParser(ArgumentParser parser) {
+        CommonCheckParam.setArgumentParser(parser);
+        parser.addArgument("--start_time").help("start time(inclusive)").setDefault("NULL");
+        parser.addArgument("--end_time").help("end time(inclusive)").setDefault("NULL");
     }
 }

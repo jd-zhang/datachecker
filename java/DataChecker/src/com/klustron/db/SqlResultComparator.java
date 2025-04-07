@@ -422,7 +422,7 @@ public class SqlResultComparator {
         int[] colTypes = DatabaseUtil.getColumnTypeArray(rs2);
         boolean isSame = true;
         String info = "Records are same";
-        String fmt = String.format("0.%sE0", "#".repeat(param.getDoubleprecision() - 1));
+        String fmt = String.format("0.%sE0", "#".repeat(param.getDoublePrecision() - 1));
         DecimalFormat df = new DecimalFormat(fmt);
         while(true) {
             boolean has1 = rs1.next();
@@ -583,7 +583,7 @@ public class SqlResultComparator {
         boolean has1 = rs1.next(), has2 = rs2.next();
         int diffcnt = 0;
         int threshold = param.getTableMax();
-        String fmt = String.format("0.%sE0", "#".repeat(param.getDoubleprecision() - 1));
+        String fmt = String.format("0.%sE0", "#".repeat(param.getDoublePrecision() - 1));
         DecimalFormat df = new DecimalFormat(fmt);
         while (diffcnt < threshold && has1 && has2) {
             int cmp = compareRecord_MySQL_Klustron(rs1, rs2, coltypes, df);

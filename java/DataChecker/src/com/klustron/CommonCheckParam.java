@@ -1,5 +1,8 @@
 package com.klustron;
 
+import static net.sourceforge.argparse4j.impl.Arguments.storeTrue;
+
+import net.sourceforge.argparse4j.inf.ArgumentParser;
 import net.sourceforge.argparse4j.inf.Namespace;
 
 public class CommonCheckParam {
@@ -17,6 +20,9 @@ public class CommonCheckParam {
     private int curdiff = 0;
 
     private int doubleprecision;
+    private int threadCount;
+
+    private String table_filter;
 
     public CommonCheckParam() {
         this.cdcdebug = false;
@@ -28,6 +34,8 @@ public class CommonCheckParam {
         this.table_diff_max = 10;
         this.total_diff_max = 100;
         this.doubleprecision = 15;
+        this.threadCount = 1;
+        this.table_filter = "";
     }
 
     public CommonCheckParam(
@@ -39,7 +47,9 @@ public class CommonCheckParam {
             int batch_interval,
             int table_diff_max,
             int total_diff_max,
-            int double_precision) {
+            int double_precision,
+            int thread_cnt,
+            String filter) {
         super();
         this.cdcdebug = cdcdebug;
         this.checkdebug = checkdebug;
@@ -50,6 +60,8 @@ public class CommonCheckParam {
         this.table_diff_max = table_diff_max;
         this.total_diff_max = total_diff_max;
         this.doubleprecision = double_precision;
+        this.threadCount = thread_cnt;
+        this.table_filter = filter;
     }
 
     public boolean isCdcDebug() {
@@ -82,12 +94,28 @@ public class CommonCheckParam {
         this.stop_on_first = stop_on_first;
     }
 
-    public int getDoubleprecision() {
+    public int getDoublePrecision() {
         return doubleprecision;
     }
 
-    public void setDoubleprecision(int doubleprecision) {
+    public void setDoublePrecision(int doubleprecision) {
         this.doubleprecision = doubleprecision;
+    }
+
+    public int getThreadCount() {
+        return threadCount;
+    }
+
+    public void setThreadCount(int threadCount) {
+        this.threadCount = threadCount;
+    }
+
+    public String getTableFilter() {
+        return table_filter;
+    }
+
+    public void setTableFilter(String table_filter) {
+        this.table_filter = table_filter;
     }
 
     public void incrCount() {
@@ -136,9 +164,7 @@ public class CommonCheckParam {
         return curdiff >= total_diff_max;
     }
 
-
-
-    public static CommonCheckParam fromNameSpace(Namespace argmap) {
+    public static CommonCheckParam fromNamespace(Namespace argmap) {
         boolean cdcdebug = argmap.getBoolean("cdcdebug");
         boolean checkdebug = argmap.getBoolean("checkdebug");
         boolean sqldebug = argmap.getBoolean("sqldebug");
@@ -148,7 +174,24 @@ public class CommonCheckParam {
         int table_diff = argmap.getInt("table_diff_max");
         int total_diff = argmap.getInt("total_diff_max");
         int double_precision = argmap.getInt("double_precision");
+        int threads = argmap.getInt("threads");
+        String filter = argmap.getString("table_filter");
         return new CommonCheckParam(cdcdebug, checkdebug, sqldebug, stoponfirst,
-            batch_cnt, batch_sleep, table_diff, total_diff, double_precision);
+            batch_cnt, batch_sleep, table_diff, total_diff, double_precision, threads, filter);
+    }
+
+    public static void setArgumentParser(ArgumentParser parser) {
+        parser.addArgument("--debug").help("whether to turn on all debug").action(storeTrue());
+        parser.addArgument("--cdcdebug").help("whether to turn on cdc operation debug").action(storeTrue());
+        parser.addArgument("--checkdebug").help("whether to turn on check operation debug").action(storeTrue());
+        parser.addArgument("--sqldebug").help("whether to turn on check sql debug").action(storeTrue());
+        parser.addArgument("--stop_on_first").help("whether to turn on check operation debug").action(storeTrue());
+        parser.addArgument("--batch_count").help("The records checked in a batch").type(Integer.class).setDefault(-1);
+        parser.addArgument("--batch_interval").help("The interval between batches").type(Integer.class).setDefault(-1);
+        parser.addArgument("--table_diff_max").help("Max different records shown for a table").type(Integer.class).setDefault(10);
+        parser.addArgument("--total_diff_max").help("Max different records shown in total").type(Integer.class).setDefault(100);
+        parser.addArgument("--table_filter").help("tables for check, use regular expression").setDefault(".*");
+        parser.addArgument("--double_precision").help("The double precision").type(Integer.class).setDefault(15);
+        parser.addArgument("--threads").help("max threads used for comparison").type(Integer.class).setDefault(4);
     }
 }

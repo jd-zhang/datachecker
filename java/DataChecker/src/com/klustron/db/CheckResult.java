@@ -4,6 +4,11 @@ public class CheckResult {
     boolean same;
     String info;
 
+    public CheckResult() {
+        this.same = true;
+        this.info = "";
+    }
+
     public CheckResult(boolean same, String info) {
         super();
         this.same = same;

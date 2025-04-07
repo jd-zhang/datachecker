@@ -1,7 +1,5 @@
 package com.klustron;
 
-import static net.sourceforge.argparse4j.impl.Arguments.storeTrue;
-
 import java.io.IOException;
 import java.lang.ProcessBuilder.Redirect;
 import java.sql.Connection;
@@ -273,7 +271,7 @@ public class MySQLDataChecker {
         long tnum1 = 0, tnum2 = 0;
         String regex = argmap.getString("table_filter");
         Pattern pattern = Pattern.compile(regex, Pattern.UNICODE_CASE | Pattern.CASE_INSENSITIVE);
-        CommonCheckParam param = CommonCheckParam.fromNameSpace(argmap);
+        CommonCheckParam param = CommonCheckParam.fromNamespace(argmap);
         for (String tb : tables) {
             if (tb.equalsIgnoreCase(argmap.getString("cdctable"))) {
                 continue;
@@ -346,7 +344,7 @@ public class MySQLDataChecker {
         long tnum1 = 0, tnum2 = 0;
         String regex = argmap.getString("table_filter");
         Pattern pattern = Pattern.compile(regex, Pattern.UNICODE_CASE | Pattern.CASE_INSENSITIVE);
-        CommonCheckParam param = CommonCheckParam.fromNameSpace(argmap);
+        CommonCheckParam param = CommonCheckParam.fromNamespace(argmap);
         for (String tb : tables) {
             if (tb.equalsIgnoreCase(argmap.getString("cdctable"))) {
                 continue;
@@ -406,39 +404,12 @@ public class MySQLDataChecker {
     public static Namespace parseArgs(String prog, String[] args) throws ArgumentParserException{
         ArgumentParser parser = ArgumentParsers.newFor(prog)
                 .build().description("Specify the arguments.").defaultHelp(true);
-        parser.addArgument("--cdc").help("cdc addresses").setDefault("192.168.0.16:18001");
-        parser.addArgument("--metadbs").help("meta addresses").setDefault("192.168.0.16:3306");
-        parser.addArgument("--job_name").help("job name").setDefault("mysql");
-        parser.addArgument("--dump_tables").help("tables to dump").setDefault("cdcdb.*");
-        parser.addArgument("--cdctable").help("the cdc dump state table name").setDefault("kunlun_cdc_dump_state");
-        parser.addArgument("--src_host").help("source host/ip").setDefault("192.168.0.22");
-        parser.addArgument("--src_port").help("source port")
-            .type(Integer.class).setDefault(3306);
-        parser.addArgument("--src_user").help("source user").setDefault("root");
-        parser.addArgument("--src_pass").help("source password").setDefault("james123");
-        parser.addArgument("--src_db").help("source database name").setDefault("tayy_test");
-        parser.addArgument("--dest_host").help("destination host/ip").setDefault("192.168.0.18");
-        parser.addArgument("--dest_port").help("destination port(MySQL protocol)")
-            .type(Integer.class).setDefault(47137);
-        parser.addArgument("--dest_user").help("destination user").setDefault("clustmgr");
-        parser.addArgument("--dest_pass").help("destination password").setDefault("clustmgr_pwd");
-        parser.addArgument("--dest_db").help("klustron database name").setDefault("tayy_test");
+        CDCParam.setArgumentParser(parser, "192.168.0.16:18001", "192.168.0.16:3306", "mysql", "cdcdb.*");
+        ConnectParam.setArgumentParser(parser, "src", "192.168.0.22", 3306, "root", "james123", "tayy_test");
+        ConnectParam.setArgumentParser(parser, "dest", "192.168.0.18", 47137, "clustmgr", "clustmgr_pwd", "tayy_test");
         parser.addArgument("--src").help("source").choices("mysql", "proxysql", "klustron").required(true);
         parser.addArgument("--dest").help("destination").choices("mysql", "proxysql", "klustron").required(true);
-        parser.addArgument("--threads").help("max threads used for comparison")
-        .type(Integer.class).setDefault(4);
-        parser.addArgument("--skipcdc").help("whether to skip cdc").action(storeTrue());
-        parser.addArgument("--debug").help("whether to turn on all debug").action(storeTrue());
-        parser.addArgument("--cdcdebug").help("whether to turn on cdc operation debug").action(storeTrue());
-        parser.addArgument("--checkdebug").help("whether to turn on check operation debug").action(storeTrue());
-        parser.addArgument("--sqldebug").help("whether to turn on check sql debug").action(storeTrue());
-        parser.addArgument("--stop_on_first").help("whether to turn on check operation debug").action(storeTrue());
-        parser.addArgument("--batch_count").help("The records checked in a batch").type(Integer.class).setDefault(-1);
-        parser.addArgument("--batch_interval").help("The interval between batches").type(Integer.class).setDefault(-1);
-        parser.addArgument("--table_diff_max").help("Max different records shown for a table").type(Integer.class).setDefault(10);
-        parser.addArgument("--total_diff_max").help("Max different records shown in total").type(Integer.class).setDefault(100);
-        parser.addArgument("--table_filter").help("tables for check, use regular expression").setDefault(".*");
-        parser.addArgument("--double_precision").help("The double precision").type(Integer.class).setDefault(15);
+        CommonCheckParam.setArgumentParser(parser);
         Namespace res = parser.parseArgs(args);
         return res;
     }

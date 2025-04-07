@@ -1,7 +1,5 @@
 package com.klustron;
 
-import static net.sourceforge.argparse4j.impl.Arguments.storeTrue;
-
 import java.io.IOException;
 import java.sql.Connection;
 import java.sql.ResultSet;
@@ -11,12 +9,15 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.NoSuchElementException;
+import java.util.concurrent.ConcurrentLinkedDeque;
 import java.util.regex.Pattern;
 
 import com.klustron.db.CheckResult;
 import com.klustron.db.DatabaseUtil;
 import com.klustron.db.MysqlHelper;
 import com.klustron.db.TDEngineHelperV2;
+import com.klustron.db.ThreadUtil;
 
 import net.sourceforge.argparse4j.ArgumentParsers;
 import net.sourceforge.argparse4j.inf.ArgumentParser;
@@ -24,7 +25,6 @@ import net.sourceforge.argparse4j.inf.ArgumentParserException;
 import net.sourceforge.argparse4j.inf.Namespace;
 
 public class TDEngineV2DataChecker {
-
 
     public static String getTimeWhere(List<String> cols, String stt, String ett) {
         if (stt.equalsIgnoreCase("NULL") || ett.equalsIgnoreCase("NULL")) {
@@ -35,22 +35,108 @@ public class TDEngineV2DataChecker {
         }
     }
 
+    public static class SubTableCheckThread_TDEngineKlustron extends Thread {
+        // For String[], it is [subtb, sql1, table_name, sql2]
+        private ConcurrentLinkedDeque<String[]> subque;
+        private TDEngineV2ParserParam param = null;
+        private CheckResult retres = null;
+        private Connection conn1 = null;
+        private Connection conn2 = null;
+        private Statement st1 = null;
+        private Statement st2 = null;
+        public SubTableCheckThread_TDEngineKlustron(
+                TDEngineV2ParserParam param,
+                ConcurrentLinkedDeque<String[]> subque,
+                CheckResult retres
+                ) {
+            super();
+            this.subque = subque;
+            this.param = param;
+            this.retres = retres;
+            ConnectParam srcparam = param.getSrcParam();
+            ConnectParam destparam = param.getDestParam();
+            conn1 = TDEngineHelperV2.getTDEngineConnection(srcparam.getHost(), srcparam.getPort(),
+                                                   srcparam.getUser(), srcparam.getPassword(),
+                                                   srcparam.getDb());
+
+            conn2 = MysqlHelper.getMySQLConnection(destparam.getHost(), destparam.getPort(),
+                                                   destparam.getUser(), destparam.getPassword(),
+                                                   destparam.getDb());
+            try {
+                st1 = conn1.createStatement();
+                st2 = conn2.createStatement();
+            } catch (SQLException ex) {
+                // No operation.
+            }
+        }
+
+        @Override
+        public void run() {
+            TDEngineV2CheckParam chkparam = param.getCheckParam();
+            ResultSet rs1 = null;
+            ResultSet rs2 = null;
+            try {
+                while (true) {
+                    String[] items = subque.removeFirst();
+                    if (items == null) {
+                        break;
+                    }
+                    String subtb = items[0];
+                    String sql1 = items[1];
+                    String tbname = items[2];
+                    String sql2 = items[3];
+                    if (chkparam.isCheckDebug()) {
+                        System.out.printf("checking sub table %s\n", subtb);
+                        System.out.printf("sql1:%s\n", sql1);
+                        System.out.printf("sql2:%s\n", sql2);
+                    }
+                    rs1 = DatabaseUtil.getResultSet(st1, sql1);
+                    rs2 = DatabaseUtil.getResultSet(st2, sql2);
+                    CheckResult res = TDEngineHelperV2.check_TDEngine_Klustron(rs1,
+                                                                               subtb,
+                                                                               rs2,
+                                                                               tbname,
+                                                                               chkparam);
+                    if (!res.isSame()) {
+                        System.out.println(res.getInfo());
+                        retres.setSame(res.isSame());
+                        retres.setInfo(res.getInfo());
+                        break;
+                    }
+                    rs1 = null;
+                    rs2 = null;
+                }
+            } catch (NoSuchElementException ex) {
+                // No op currently.
+            } catch(SQLException ex) {
+                ex.printStackTrace();
+            }finally {
+                DatabaseUtil.closeResultSet(rs1);
+                DatabaseUtil.closeResultSet(rs2);
+                DatabaseUtil.closeStatement(st1);
+                DatabaseUtil.closeStatement(st2);
+                DatabaseUtil.closeConnection(conn1);
+                DatabaseUtil.closeConnection(conn2);
+            }
+        }
+    }
+
     // This use stream to read records, it is much faster.
     // it takes 225 seconds to compare 64 million records.
     public static boolean check_STableStream_TDEngine_Klustron(
         Statement st1, Statement st2, String stable_name,
-        Map<String, List<String>> stablemap, TDEngineV2CheckParam param)
+        Map<String, List<String>> stablemap, TDEngineV2ParserParam param)
             throws SQLException, IOException, InterruptedException {
         List<String> subtbs = stablemap.get(stable_name);
         String[] tagcols = TDEngineHelperV2.getTagColumnNamesArray(st1, stable_name);
         List<String> cols = TDEngineHelperV2.getColumnNamesList(st1, stable_name);
         boolean ret = true;
+        TDEngineV2CheckParam chkparam = param.getCheckParam();
+        int threads = chkparam.getThreadCount();
+        ConcurrentLinkedDeque<String[]> subque = new ConcurrentLinkedDeque<String[]>();
         for (String subtb: subtbs) {
-            if (param.isCheckDebug()) {
-                System.out.printf("checking table %s\n", subtb);
-            }
             String sql = String.format("select %s from %s", String.join(",", tagcols), subtb);
-            if (param.isSqlDebug()) {
+            if (chkparam.isSqlDebug()) {
                 System.out.printf("sql:%s\n", sql);
             }
             ResultSet tmprs = DatabaseUtil.getResultSet(st1, sql);
@@ -58,7 +144,7 @@ public class TDEngineV2DataChecker {
             tmprs.close();
             List<String> subcols = TDEngineHelperV2.getColumnNamesList(st1, subtb);
             String sql1 = null, sql2 = null;
-            String timewhere = getTimeWhere(cols, param.getStartTime(), param.getEndTime());
+            String timewhere = getTimeWhere(cols, chkparam.getStartTime(), chkparam.getEndTime());
             if (timewhere == null) {
                 sql1 = String.format("select * from %s", subtb);
                 sql2 = String.format("select %s from %s where %s order by %s",
@@ -68,29 +154,40 @@ public class TDEngineV2DataChecker {
                 sql2 = String.format("select %s from %s where %s and %s order by %s",
                                         String.join(",", subcols), stable_name, timewhere, cond, subcols.get(0));
             }
-            if (param.isSqlDebug()) {
-                System.out.printf("sql1:%s\n", sql1);
-                System.out.printf("sql2:%s\n", sql2);
-            }
-            ResultSet rs1 = st1.executeQuery(sql1);
-            ResultSet rs2 = st2.executeQuery(sql2);
-            CheckResult res = TDEngineHelperV2.check_TDEngine_Klustron(rs1, subtb, rs2, stable_name, param);
-            if (!res.isSame()) {
+            String[] items = new String[4];
+            items[0] = subtb;
+            items[1] = sql1;
+            items[2] = stable_name;
+            items[3] = sql2;
+            subque.addLast(items);
+        }
+
+        Thread[] thrs = new Thread[threads];
+        CheckResult[] chkresarr = new CheckResult[threads];
+        for (int i = 0; i < threads; i++) {
+            CheckResult res = new CheckResult();
+            thrs[i] = new SubTableCheckThread_TDEngineKlustron(param, subque, res);
+            chkresarr[i] = res;
+            thrs[i].start();
+        }
+
+        for (int i = 0; i < threads; i++) {
+            ThreadUtil.joinThread(thrs[i]);
+            if (!chkresarr[i].isSame()) {
                 ret = false;
-                System.out.println(res.getInfo());
-                break; // just for debugging.
             }
         }
         return ret;
     }
 
     public static boolean check_RegTableStream_TDEngine_Klustron(Statement st1,
-            Statement st2, String table_name, TDEngineV2CheckParam param)
+            Statement st2, String table_name, TDEngineV2ParserParam param)
             throws SQLException, IOException, InterruptedException {
         boolean ret = true;
+        TDEngineV2CheckParam chkparam = param.getCheckParam();
         List<String> cols = TDEngineHelperV2.getColumnNamesList(st1,
                                                                 table_name);
-        String timewhere = getTimeWhere(cols, param.getStartTime(), param.getEndTime());
+        String timewhere = getTimeWhere(cols, chkparam.getStartTime(), chkparam.getEndTime());
         String sql1 = null, sql2 = null;
         if (timewhere == null) {
             sql1 = String.format("select * from %s", table_name);
@@ -103,17 +200,25 @@ public class TDEngineV2DataChecker {
                                     String.join(",", cols), table_name, timewhere,
                                     cols.get(0));
         }
-        if (param.isSqlDebug()) {
+        if (chkparam.isSqlDebug()) {
             System.out.printf("sql1:%s\n", sql1);
             System.out.printf("sql2:%s\n", sql2);
         }
-        ResultSet rs1 = st1.executeQuery(sql1);
-        ResultSet rs2 = st2.executeQuery(sql2);
+        ResultSet rs1 = DatabaseUtil.getResultSetStream(st1, sql1);
+        ResultSet rs2 = DatabaseUtil.getResultSetStream(st2, sql2);
         CheckResult res = TDEngineHelperV2.check_TDEngine_Klustron(rs1,
-                              table_name, rs2, table_name, param);
+                              table_name, rs2, table_name, chkparam);
         if (!res.isSame()) {
             ret = false;
             System.out.println(res.getInfo());
+        }
+        if (rs1 != null) {
+            rs1.getStatement().close();
+            rs1.close();
+        }
+        if (rs2 != null) {
+            rs2.getStatement().close();
+            rs2.close();
         }
         return ret;
     }
@@ -122,24 +227,25 @@ public class TDEngineV2DataChecker {
     // it takes 225 seconds to compare 64 million records.
     public static void compare_STableStream_TDEngine_Klustron(
         Statement st1, Statement st2, String stable_name,
-        Map<String, List<String>> stablemap, TDEngineV2CheckParam param)
+        Map<String, List<String>> stablemap, TDEngineV2ParserParam param)
             throws SQLException, IOException, InterruptedException {
         List<String> subtbs = stablemap.get(stable_name);
+        TDEngineV2CheckParam chkparam = param.getCheckParam();
         String[] tagcols = TDEngineHelperV2.getTagColumnNamesArray(st1, stable_name);
         List<String> cols = TDEngineHelperV2.getColumnNamesList(st1, stable_name);
         for (String subtb: subtbs) {
-            if (param.isCheckDebug()) {
+            if (chkparam.isCheckDebug()) {
                 System.out.printf("checking table %s\n", subtb);
             }
             String sql = String.format("select %s from %s", String.join(",", tagcols), subtb);
-            if (param.isSqlDebug()) {
+            if (chkparam.isSqlDebug()) {
                 System.out.printf("sql:%s\n", sql);
             }
             ResultSet tmprs = DatabaseUtil.getResultSet(st1, sql);
             String cond = TDEngineHelperV2.generateWhere(tmprs, tagcols);
             List<String> subcols = TDEngineHelperV2.getColumnNamesList(st1, subtb);
             String sql1 = null, sql2 = null;
-            String timewhere = getTimeWhere(cols, param.getStartTime(), param.getEndTime());
+            String timewhere = getTimeWhere(cols, chkparam.getStartTime(), chkparam.getEndTime());
             if (timewhere == null) {
                 sql1 = String.format("select * from %s", subtb);
                 sql2 = String.format("select %s from %s where %s order by %s",
@@ -149,24 +255,25 @@ public class TDEngineV2DataChecker {
                 sql2 = String.format("select %s from %s where %s and %s order by %s",
                                         String.join(",", subcols), stable_name, timewhere, cond, subcols.get(0));
             }
-            if (param.isSqlDebug()) {
+            if (chkparam.isSqlDebug()) {
                 System.out.printf("sql1:%s\n", sql1);
                 System.out.printf("sql2:%s\n", sql2);
             }
             ResultSet rs1 = st1.executeQuery(sql1);
             ResultSet rs2 = st2.executeQuery(sql2);
             int cnt = TDEngineHelperV2.compare_TDEngine_Klustron(rs1,
-                          subtb, rs2, stable_name, param);
-            param.addToTotalMax(cnt);
+                          subtb, rs2, stable_name, chkparam);
+            chkparam.addToTotalMax(cnt);
         }
     }
 
     public static void compare_RegTableStream_TDEngine_Klustron(Statement st1,
-            Statement st2, String table_name, TDEngineV2CheckParam param)
+            Statement st2, String table_name, TDEngineV2ParserParam param)
             throws SQLException, IOException, InterruptedException {
         List<String> cols = TDEngineHelperV2.getColumnNamesList(st1,
                                                                 table_name);
-        String timewhere = getTimeWhere(cols, param.getStartTime(), param.getEndTime());
+        TDEngineV2CheckParam chkparam = param.getCheckParam();
+        String timewhere = getTimeWhere(cols, chkparam.getStartTime(), chkparam.getEndTime());
         String sql1 = null, sql2 = null;
         if (timewhere == null) {
             sql1 = String.format("select * from %s", table_name);
@@ -179,11 +286,19 @@ public class TDEngineV2DataChecker {
                                     String.join(",", cols), table_name, timewhere,
                                     cols.get(0));
         }
-        ResultSet rs1 = st1.executeQuery(sql1);
-        ResultSet rs2 = st2.executeQuery(sql2);
+        ResultSet rs1 = DatabaseUtil.getResultSetStream(st1, sql1);
+        ResultSet rs2 = DatabaseUtil.getResultSetStream(st2, sql2);
         int cnt = TDEngineHelperV2.compare_TDEngine_Klustron(rs1,
-                              table_name, rs2, table_name, param);
-        param.addToTotalMax(cnt);
+                              table_name, rs2, table_name, chkparam);
+        if (rs1 != null) {
+            rs1.getStatement().close();
+            rs1.close();
+        }
+        if (rs2 != null) {
+            rs2.getStatement().close();
+            rs2.close();
+        }
+        chkparam.addToTotalMax(cnt);
     }
 
     // This use stream to read records, it is much faster.
@@ -206,14 +321,21 @@ public class TDEngineV2DataChecker {
 
      // Using stream is much faster than without using stream.
     public static boolean checkTablesNoCDC_TDEngineToKlustron(Namespace argmap) throws Exception {
+        TDEngineV2ParserParam param = TDEngineV2ParserParam.fromNamespace(argmap);
+        ConnectParam srcparam = param.getSrcParam();
+        ConnectParam destparam = param.getDestParam();
         Connection conn1 = TDEngineHelperV2.getTDEngineConnection(
-               argmap.getString("src_host"), argmap.getInt("src_port"),
-               argmap.getString("src_user"), argmap.getString("src_pass"),
-               argmap.getString("src_db"));
+                                                                  srcparam.getHost(),
+                                                                  srcparam.getPort(),
+                                                                  srcparam.getUser(),
+                                                                  srcparam.getPassword(),
+                                                                  srcparam.getDb());
         Connection conn2 = MysqlHelper.getMySQLConnection(
-               argmap.getString("dest_host"), argmap.getInt("dest_port"),
-               argmap.getString("dest_user"), argmap.getString("dest_pass"),
-               argmap.getString("dest_db"));
+                                                          destparam.getHost(),
+                                                          destparam.getPort(),
+                                                          destparam.getUser(),
+                                                          destparam.getPassword(),
+                                                          destparam.getDb());
         Statement st1 = conn1.createStatement();
         Statement st2 = conn2.createStatement();
         List<String> reglist = new ArrayList<>();
@@ -223,13 +345,12 @@ public class TDEngineV2DataChecker {
         // System.out.printf("stablemap:%s\n", stablemap.toString());
         reglist.addAll(stablemap.keySet());
         boolean ret = true;
-        String regex = argmap.getString("table_filter");
+        String regex = param.getCheckParam().getTableFilter();
         Pattern pattern = Pattern.compile(regex, Pattern.UNICODE_CASE | Pattern.CASE_INSENSITIVE);
         long tt1 = System.currentTimeMillis();
-        TDEngineV2CheckParam param = TDEngineV2CheckParam.fromNamespace(argmap);
         // System.out.printf("check list:%s\n", reglist.toString());
         for (String tb : reglist) {
-            if (tb.equalsIgnoreCase(argmap.getString("cdctable"))) {
+            if (tb.equalsIgnoreCase(param.getCdcParam().getCdcTable())) {
                 continue;
             }
             if (!pattern.matcher(tb).matches()) {
@@ -238,7 +359,8 @@ public class TDEngineV2DataChecker {
             long t1 = System.currentTimeMillis();
             System.out.printf("checking table %s ...\n", tb);
             List<String> cols = TDEngineHelperV2.getColumnNamesList(st1, tb);
-            String sql = getCountSQL(tb, param.getStartTime(), param.getEndTime(), cols);
+            String sql = getCountSQL(tb, param.getCheckParam().getStartTime(),
+                                     param.getCheckParam().getEndTime(), cols);
             int cnt1 = DatabaseUtil.getRecordCountUsingSQL(st1, sql);
             int cnt2 = DatabaseUtil.getRecordCountUsingSQL(st2, sql);
             System.out.printf("[%s] records in source:%d, records in target:%d\n", tb, cnt1, cnt2);
@@ -271,14 +393,21 @@ public class TDEngineV2DataChecker {
 
     // Using stream is much faster than without using stream.
    public static boolean compareTablesNoCDC_TDEngineToKlustron(Namespace argmap) throws Exception {
+       TDEngineV2ParserParam param = TDEngineV2ParserParam.fromNamespace(argmap);
+       ConnectParam srcparam = param.getSrcParam();
+       ConnectParam destparam = param.getDestParam();
        Connection conn1 = TDEngineHelperV2.getTDEngineConnection(
-              argmap.getString("src_host"), argmap.getInt("src_port"),
-              argmap.getString("src_user"), argmap.getString("src_pass"),
-              argmap.getString("src_db"));
+                                                                 srcparam.getHost(),
+                                                                 srcparam.getPort(),
+                                                                 srcparam.getUser(),
+                                                                 srcparam.getPassword(),
+                                                                 srcparam.getDb());
        Connection conn2 = MysqlHelper.getMySQLConnection(
-              argmap.getString("dest_host"), argmap.getInt("dest_port"),
-              argmap.getString("dest_user"), argmap.getString("dest_pass"),
-              argmap.getString("dest_db"));
+                                                         destparam.getHost(),
+                                                         destparam.getPort(),
+                                                         destparam.getUser(),
+                                                         destparam.getPassword(),
+                                                         destparam.getDb());
        Statement st1 = conn1.createStatement();
        Statement st2 = conn2.createStatement();
        List<String> reglist = new ArrayList<>();
@@ -286,19 +415,19 @@ public class TDEngineV2DataChecker {
        TDEngineHelperV2.getTables(st1, reglist, stablemap);
        reglist.addAll(stablemap.keySet());
        boolean ret = true;
-       String regex = argmap.getString("table_filter");
+       String regex = param.getCheckParam().getTableFilter();
        Pattern pattern = Pattern.compile(regex, Pattern.UNICODE_CASE | Pattern.CASE_INSENSITIVE);
        long tt1 = System.currentTimeMillis();
-       TDEngineV2CheckParam param = TDEngineV2CheckParam.fromNamespace(argmap);
        for (String tb : reglist) {
-           if (tb.equalsIgnoreCase(argmap.getString("cdctable"))) {
+           if (tb.equalsIgnoreCase(param.getCdcParam().getCdcTable())) {
                continue;
            }
            if (!pattern.matcher(tb).matches()) {
                continue;
            }
            List<String> cols = TDEngineHelperV2.getColumnNamesList(st1, tb);
-           String sql = getCountSQL(tb, param.getStartTime(), param.getEndTime(), cols);
+           String sql = getCountSQL(tb, param.getCheckParam().getStartTime(),
+                                    param.getCheckParam().getEndTime(), cols);
            long t1 = System.currentTimeMillis();
            System.out.printf("checking stable %s ...\n", tb);
            int cnt1 = DatabaseUtil.getRecordCountUsingSQL(st1, sql);
@@ -329,45 +458,15 @@ public class TDEngineV2DataChecker {
         return false;
     }
 
-    public static Namespace parseArgs(String prog, String[] args) throws ArgumentParserException{
+    public static Namespace parseArgs(String prog, String[] args) throws ArgumentParserException {
         ArgumentParser parser = ArgumentParsers.newFor(prog)
                 .build().description("Specify the arguments.").defaultHelp(true);
-        parser.addArgument("--cdc").help("cdc addresses").setDefault("192.168.0.15:19702");
-        parser.addArgument("--metadbs").help("meta addresses").setDefault("192.168.0.21:6030");
-        parser.addArgument("--job_name").help("job name").setDefault("tdengine");
-        parser.addArgument("--dump_tables").help("tables to dump").setDefault("device_shenzhen.meter_eu");
-        parser.addArgument("--cdctable").help("the cdc dump state table name").setDefault("kunlun_cdc_dump_state");
-        parser.addArgument("--src_host").help("source host/ip").setDefault("klustron-test9");
-        parser.addArgument("--src_port").help("source port")
-            .type(Integer.class).setDefault(6030);
-        parser.addArgument("--src_user").help("source user").setDefault("root");
-        parser.addArgument("--src_pass").help("source password").setDefault("taosdata");
-        parser.addArgument("--src_db").help("source database name").setDefault("device_shenzhen");
-        parser.addArgument("--dest_host").help("destination host/ip").setDefault("192.168.0.15");
-        parser.addArgument("--dest_port").help("destination port(MySQL protocol)")
-            .type(Integer.class).setDefault(19422);
-        parser.addArgument("--dest_user").help("destination user").setDefault("abc");
-        parser.addArgument("--dest_pass").help("destination password").setDefault("abc");
-        parser.addArgument("--dest_db").help("klustron database name").setDefault("device_shenzhen");
+        CDCParam.setArgumentParser(parser, "192.168.0.15:19702", "192.168.0.21:6030", "tdengine", "device_shenzhen.meter_eu");
+        ConnectParam.setArgumentParser(parser, "src", "klustron-test9", 6030, "root", "taosdata", "device_shenzhen");
+        ConnectParam.setArgumentParser(parser, "dest", "192.168.0.15", 19422, "abc", "abc", "device_shenzhen");
         parser.addArgument("--src").help("source").choices("tdengine", "klustron").required(true);
         parser.addArgument("--dest").help("destination").choices("tdengine", "klustron").required(true);
-        parser.addArgument("--threads").help("max threads used for comparison")
-        .type(Integer.class).setDefault(4);
-        parser.addArgument("--skipcdc").help("whether to skip cdc").action(storeTrue());
-        parser.addArgument("--debug").help("whether to turn on all debug").action(storeTrue());
-        parser.addArgument("--cdcdebug").help("whether to turn on cdc operation debug").action(storeTrue());
-        parser.addArgument("--checkdebug").help("whether to turn on check operation debug").action(storeTrue());
-        parser.addArgument("--sqldebug").help("whether to turn on check sql debug").action(storeTrue());
-        parser.addArgument("--stop_on_first").help("whether to turn on check operation debug").action(storeTrue());
-        parser.addArgument("--start_time").help("start time(inclusive)").setDefault("NULL");
-        parser.addArgument("--end_time").help("end time(inclusive)").setDefault("NULL");
-        parser.addArgument("--batch_count").help("The records checked in a batch").type(Integer.class).setDefault(-1);
-        parser.addArgument("--batch_interval").help("The interval between batches").type(Integer.class).setDefault(-1);
-        parser.addArgument("--table_diff_max").help("Max different records shown for a table").type(Integer.class).setDefault(10);
-        parser.addArgument("--total_diff_max").help("Max different records shown in total").type(Integer.class).setDefault(100);
-        parser.addArgument("--table_filter").help("tables for check, use regular expression").setDefault(".*");
-        parser.addArgument("--double_precision").help("The double precision").type(Integer.class).setDefault(15);
-
+        TDEngineV2CheckParam.setArgumentParser(parser);
         Namespace res = parser.parseArgs(args);
         return res;
     }

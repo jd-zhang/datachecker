@@ -1,5 +1,7 @@
 package com.klustron.db;
 
+import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
@@ -128,8 +130,54 @@ public class DatabaseUtil {
         return rs;
     }
 
+    public static ResultSet getResultSetStream(Statement st, String sql)
+        throws SQLException {
+        ResultSet rs = null;
+        try {
+            Connection conn = st.getConnection();
+            PreparedStatement ps = conn.prepareStatement(sql,
+                                                         ResultSet.TYPE_FORWARD_ONLY,
+                                                         ResultSet.CONCUR_READ_ONLY);
+            ps.setFetchSize(Integer.MIN_VALUE);
+            rs = ps.executeQuery();
+        } catch (Exception ex) {
+            ex.printStackTrace();
+        }
+        return rs;
+    }
+
     public static double reducePrecision(double v, DecimalFormat df) {
         String str1 = df.format(v);
         return Double.parseDouble(str1);
+    }
+
+    public static void closeResultSet(ResultSet rs) {
+        if (rs != null) {
+            try {
+                rs.close();
+            } catch(SQLException ex) {
+                // No Op
+            }
+        }
+    }
+
+    public static void closeStatement(Statement st) {
+        if (st != null) {
+            try {
+                st.close();
+            } catch(SQLException ex) {
+                // No Op
+            }
+        }
+    }
+
+    public static void closeConnection(Connection conn) {
+        if (conn != null) {
+            try {
+                conn.close();
+            } catch(SQLException ex) {
+                // No Op
+            }
+        }
     }
 }

@@ -197,6 +197,7 @@ public class MysqlHelper {
               return rs;
           }
 
+
         public static Map<String, String> getDefaultCollation(Statement st) throws SQLException {
             String sql = "show charset";
             ResultSet rs = st.executeQuery(sql);

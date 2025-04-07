@@ -358,6 +358,36 @@ public class TestTDEngine1 {
          conn2.close();
     }
 
+    public static void test12(String stablename) throws Exception {
+        // String jdbcUrl1 = "jdbc:TAOS://klustron-test9:6030/device_shenzhen?user=root&password=taosdata";
+       String host="klustron-test9";
+       int port = 6030;
+       String user="root";
+       String password="taosdata";
+       String dbname = "device_shenzhen";
+       Connection conn1 = TDEngineHelperV2.getTDEngineConnection(host, port, user, password, dbname);
+       Statement st = conn1.createStatement();
+       List<String> subtbs = TDEngineHelperV2.getSubTableNamesUsingPrefix(st, stablename);
+       int max = 0, min = Integer.MAX_VALUE;
+       for(String tb: subtbs) {
+           System.out.printf(" == tag valeus for %s ==\n", tb);
+           String sql = "select count(*) from " + tb;
+           int cnt1 = DatabaseUtil.getRecordCountUsingSQL(st, sql);
+           if (cnt1 > max) {
+               max = cnt1;
+           }
+           if (cnt1 < min) {
+               min = cnt1;
+           }
+           System.out.printf("[%s] %d\n", tb, cnt1);
+       }
+       System.out.printf("count:%s, max:%d, min:%d\n", subtbs.size(), max, min);
+       System.out.println();
+       st.close();
+       conn1.close();
+   }
+
+
     public static void main(String[] args) throws Exception {
        // test6();
         // test5();
@@ -365,7 +395,7 @@ public class TestTDEngine1 {
       //  test8();
        //test9("meter_eu");
        // test10();
-        test11();
+        test12("meter_tj");
     }
 
 }
