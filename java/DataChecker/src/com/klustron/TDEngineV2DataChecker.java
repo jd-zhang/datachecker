@@ -40,19 +40,23 @@ public class TDEngineV2DataChecker {
         private ConcurrentLinkedDeque<String[]> subque;
         private TDEngineV2ParserParam param = null;
         private CheckResult retres = null;
+        private boolean useStream = false;
         private Connection conn1 = null;
         private Connection conn2 = null;
         private Statement st1 = null;
         private Statement st2 = null;
+
         public SubTableCheckThread_TDEngineKlustron(
                 TDEngineV2ParserParam param,
                 ConcurrentLinkedDeque<String[]> subque,
-                CheckResult retres
+                CheckResult retres,
+                boolean usestream
                 ) {
             super();
             this.subque = subque;
             this.param = param;
             this.retres = retres;
+            this.useStream = usestream;
             ConnectParam srcparam = param.getSrcParam();
             ConnectParam destparam = param.getDestParam();
             conn1 = TDEngineHelperV2.getTDEngineConnection(srcparam.getHost(), srcparam.getPort(),
@@ -90,8 +94,13 @@ public class TDEngineV2DataChecker {
                         System.out.printf("sql1:%s\n", sql1);
                         System.out.printf("sql2:%s\n", sql2);
                     }
-                    rs1 = DatabaseUtil.getResultSet(st1, sql1);
-                    rs2 = DatabaseUtil.getResultSet(st2, sql2);
+                    if (useStream) {
+                        rs1 = DatabaseUtil.getResultSetStream(st1, sql1);
+                        rs2 = DatabaseUtil.getResultSetStream(st2, sql2);
+                    } else {
+                        rs1 = DatabaseUtil.getResultSet(st1, sql1);
+                        rs2 = DatabaseUtil.getResultSet(st2, sql2);
+                    }
                     CheckResult res = TDEngineHelperV2.check_TDEngine_Klustron(rs1,
                                                                                subtb,
                                                                                rs2,
@@ -134,6 +143,8 @@ public class TDEngineV2DataChecker {
         TDEngineV2CheckParam chkparam = param.getCheckParam();
         int threads = chkparam.getThreadCount();
         ConcurrentLinkedDeque<String[]> subque = new ConcurrentLinkedDeque<String[]>();
+        ConcurrentLinkedDeque<String[]> streamq = new ConcurrentLinkedDeque<String[]>();
+        int streamlimit = 300000;
         for (String subtb: subtbs) {
             String sql = String.format("select %s from %s", String.join(",", tagcols), subtb);
             if (chkparam.isSqlDebug()) {
@@ -145,6 +156,7 @@ public class TDEngineV2DataChecker {
             List<String> subcols = TDEngineHelperV2.getColumnNamesList(st1, subtb);
             String sql1 = null, sql2 = null;
             String timewhere = getTimeWhere(cols, chkparam.getStartTime(), chkparam.getEndTime());
+            int cnt = DatabaseUtil.getRecordCount(st1, subtb);
             if (timewhere == null) {
                 sql1 = String.format("select * from %s", subtb);
                 sql2 = String.format("select %s from %s where %s order by %s",
@@ -159,23 +171,35 @@ public class TDEngineV2DataChecker {
             items[1] = sql1;
             items[2] = stable_name;
             items[3] = sql2;
-            subque.addLast(items);
+            if (cnt >= streamlimit) {
+                streamq.addLast(items);
+            } else {
+                subque.addLast(items);
+            }
+
         }
 
         Thread[] thrs = new Thread[threads];
         CheckResult[] chkresarr = new CheckResult[threads];
         for (int i = 0; i < threads; i++) {
             CheckResult res = new CheckResult();
-            thrs[i] = new SubTableCheckThread_TDEngineKlustron(param, subque, res);
+            thrs[i] = new SubTableCheckThread_TDEngineKlustron(param, subque, res, false);
             chkresarr[i] = res;
             thrs[i].start();
         }
+        CheckResult streamres = new CheckResult();
+        Thread streamthr = new SubTableCheckThread_TDEngineKlustron(param, streamq, streamres, true);
+        streamthr.start();
 
         for (int i = 0; i < threads; i++) {
             ThreadUtil.joinThread(thrs[i]);
             if (!chkresarr[i].isSame()) {
                 ret = false;
             }
+        }
+        ThreadUtil.joinThread(streamthr);
+        if (!streamres.isSame()) {
+            ret = false;
         }
         return ret;
     }
@@ -213,12 +237,12 @@ public class TDEngineV2DataChecker {
             System.out.println(res.getInfo());
         }
         if (rs1 != null) {
-            rs1.getStatement().close();
-            rs1.close();
+            DatabaseUtil.closeStatement(rs1.getStatement());
+            DatabaseUtil.closeResultSet(rs1);
         }
         if (rs2 != null) {
-            rs2.getStatement().close();
-            rs2.close();
+            DatabaseUtil.closeStatement(rs2.getStatement());
+            DatabaseUtil.closeResultSet(rs2);
         }
         return ret;
     }
@@ -263,6 +287,7 @@ public class TDEngineV2DataChecker {
             ResultSet rs2 = st2.executeQuery(sql2);
             int cnt = TDEngineHelperV2.compare_TDEngine_Klustron(rs1,
                           subtb, rs2, stable_name, chkparam);
+
             chkparam.addToTotalMax(cnt);
         }
     }
@@ -291,12 +316,12 @@ public class TDEngineV2DataChecker {
         int cnt = TDEngineHelperV2.compare_TDEngine_Klustron(rs1,
                               table_name, rs2, table_name, chkparam);
         if (rs1 != null) {
-            rs1.getStatement().close();
-            rs1.close();
+            DatabaseUtil.closeStatement(rs1.getStatement());
+            DatabaseUtil.closeResultSet(rs1);
         }
         if (rs2 != null) {
-            rs2.getStatement().close();
-            rs2.close();
+            DatabaseUtil.closeStatement(rs2.getStatement());
+            DatabaseUtil.closeResultSet(rs2);
         }
         chkparam.addToTotalMax(cnt);
     }
