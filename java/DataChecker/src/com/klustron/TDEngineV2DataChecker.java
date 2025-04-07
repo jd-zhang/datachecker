@@ -95,7 +95,7 @@ public class TDEngineV2DataChecker {
                         System.out.printf("sql2:%s\n", sql2);
                     }
                     if (useStream) {
-                        rs1 = DatabaseUtil.getResultSetStream(st1, sql1);
+                        rs1 = DatabaseUtil.getResultSetStream(st1, sql1, 10000);
                         rs2 = DatabaseUtil.getResultSetStream(st2, sql2);
                     } else {
                         rs1 = DatabaseUtil.getResultSet(st1, sql1);
@@ -176,7 +176,6 @@ public class TDEngineV2DataChecker {
             } else {
                 subque.addLast(items);
             }
-
         }
 
         Thread[] thrs = new Thread[threads];

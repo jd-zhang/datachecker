@@ -146,6 +146,22 @@ public class DatabaseUtil {
         return rs;
     }
 
+    public static ResultSet getResultSetStream(Statement st, String sql, int fetchsize)
+            throws SQLException {
+            ResultSet rs = null;
+            try {
+                Connection conn = st.getConnection();
+                PreparedStatement ps = conn.prepareStatement(sql,
+                                                             ResultSet.TYPE_FORWARD_ONLY,
+                                                             ResultSet.CONCUR_READ_ONLY);
+                ps.setFetchSize(fetchsize);
+                rs = ps.executeQuery();
+            } catch (Exception ex) {
+                ex.printStackTrace();
+            }
+            return rs;
+        }
+
     public static double reducePrecision(double v, DecimalFormat df) {
         String str1 = df.format(v);
         return Double.parseDouble(str1);
