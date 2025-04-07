@@ -144,7 +144,7 @@ public class TDEngineV2DataChecker {
         int threads = chkparam.getThreadCount();
         ConcurrentLinkedDeque<String[]> subque = new ConcurrentLinkedDeque<String[]>();
         ConcurrentLinkedDeque<String[]> streamq = new ConcurrentLinkedDeque<String[]>();
-        int streamlimit = 300000;
+        int streamlimit = Integer.MAX_VALUE;
         for (String subtb: subtbs) {
             String sql = String.format("select %s from %s", String.join(",", tagcols), subtb);
             if (chkparam.isSqlDebug()) {
