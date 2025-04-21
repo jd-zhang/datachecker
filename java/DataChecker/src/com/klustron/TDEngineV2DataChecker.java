@@ -41,6 +41,8 @@ public class TDEngineV2DataChecker {
         private TDEngineV2ParserParam param = null;
         private CheckResult retres = null;
         private boolean useStream = false;
+        private String name1 = null;
+        private String name2 = null;
         private Connection conn1 = null;
         private Connection conn2 = null;
         private Statement st1 = null;
@@ -50,12 +52,16 @@ public class TDEngineV2DataChecker {
                 TDEngineV2ParserParam param,
                 ConcurrentLinkedDeque<String[]> subque,
                 CheckResult retres,
+                String n1,
+                String n2,
                 boolean usestream
                 ) {
             super();
             this.subque = subque;
             this.param = param;
             this.retres = retres;
+            this.name1 = n1;
+            this.name2 = n2;
             this.useStream = usestream;
             ConnectParam srcparam = param.getSrcParam();
             ConnectParam destparam = param.getDestParam();
@@ -103,8 +109,10 @@ public class TDEngineV2DataChecker {
                     }
                     CheckResult res = TDEngineHelperV2.check_TDEngine_Klustron(rs1,
                                                                                subtb,
+                                                                               name1,
                                                                                rs2,
                                                                                tbname,
+                                                                               name2,
                                                                                chkparam);
                     if (!res.isSame()) {
                         System.out.println(res.getInfo());
@@ -134,6 +142,7 @@ public class TDEngineV2DataChecker {
     // it takes 225 seconds to compare 64 million records.
     public static boolean check_STableStream_TDEngine_Klustron(
         Statement st1, Statement st2, String stable_name,
+        String name1, String name2,
         Map<String, List<String>> stablemap, TDEngineV2ParserParam param)
             throws SQLException, IOException, InterruptedException {
         List<String> subtbs = stablemap.get(stable_name);
@@ -144,6 +153,7 @@ public class TDEngineV2DataChecker {
         int threads = chkparam.getThreadCount();
         ConcurrentLinkedDeque<String[]> subque = new ConcurrentLinkedDeque<String[]>();
         ConcurrentLinkedDeque<String[]> streamq = new ConcurrentLinkedDeque<String[]>();
+        // Set this currently, because TDEngine V2 does not support stream.
         int streamlimit = Integer.MAX_VALUE;
         for (String subtb: subtbs) {
             String sql = String.format("select %s from %s", String.join(",", tagcols), subtb);
@@ -182,12 +192,14 @@ public class TDEngineV2DataChecker {
         CheckResult[] chkresarr = new CheckResult[threads];
         for (int i = 0; i < threads; i++) {
             CheckResult res = new CheckResult();
-            thrs[i] = new SubTableCheckThread_TDEngineKlustron(param, subque, res, false);
+            thrs[i] = new SubTableCheckThread_TDEngineKlustron(
+                              param, subque, res, name1, name2, false);
             chkresarr[i] = res;
             thrs[i].start();
         }
         CheckResult streamres = new CheckResult();
-        Thread streamthr = new SubTableCheckThread_TDEngineKlustron(param, streamq, streamres, true);
+        Thread streamthr = new SubTableCheckThread_TDEngineKlustron(
+                                   param, streamq, streamres, name1, name2, true);
         streamthr.start();
 
         for (int i = 0; i < threads; i++) {
@@ -204,7 +216,9 @@ public class TDEngineV2DataChecker {
     }
 
     public static boolean check_RegTableStream_TDEngine_Klustron(Statement st1,
-            Statement st2, String table_name, TDEngineV2ParserParam param)
+            Statement st2, String table_name,
+            String name1, String name2,
+            TDEngineV2ParserParam param)
             throws SQLException, IOException, InterruptedException {
         boolean ret = true;
         TDEngineV2CheckParam chkparam = param.getCheckParam();
@@ -230,7 +244,7 @@ public class TDEngineV2DataChecker {
         ResultSet rs1 = DatabaseUtil.getResultSetStream(st1, sql1);
         ResultSet rs2 = DatabaseUtil.getResultSetStream(st2, sql2);
         CheckResult res = TDEngineHelperV2.check_TDEngine_Klustron(rs1,
-                              table_name, rs2, table_name, chkparam);
+                              table_name, name1, rs2, table_name, name2, chkparam);
         if (!res.isSame()) {
             ret = false;
             System.out.println(res.getInfo());
@@ -250,6 +264,7 @@ public class TDEngineV2DataChecker {
     // it takes 225 seconds to compare 64 million records.
     public static void compare_STableStream_TDEngine_Klustron(
         Statement st1, Statement st2, String stable_name,
+        String name1, String name2,
         Map<String, List<String>> stablemap, TDEngineV2ParserParam param)
             throws SQLException, IOException, InterruptedException {
         List<String> subtbs = stablemap.get(stable_name);
@@ -285,14 +300,16 @@ public class TDEngineV2DataChecker {
             ResultSet rs1 = st1.executeQuery(sql1);
             ResultSet rs2 = st2.executeQuery(sql2);
             int cnt = TDEngineHelperV2.compare_TDEngine_Klustron(rs1,
-                          subtb, rs2, stable_name, chkparam);
+                          subtb, name1, rs2, stable_name, name2, chkparam);
 
             chkparam.addToTotalMax(cnt);
         }
     }
 
     public static void compare_RegTableStream_TDEngine_Klustron(Statement st1,
-            Statement st2, String table_name, TDEngineV2ParserParam param)
+            Statement st2, String table_name,
+            String name1, String name2,
+            TDEngineV2ParserParam param)
             throws SQLException, IOException, InterruptedException {
         List<String> cols = TDEngineHelperV2.getColumnNamesList(st1,
                                                                 table_name);
@@ -313,7 +330,7 @@ public class TDEngineV2DataChecker {
         ResultSet rs1 = DatabaseUtil.getResultSetStream(st1, sql1);
         ResultSet rs2 = DatabaseUtil.getResultSetStream(st2, sql2);
         int cnt = TDEngineHelperV2.compare_TDEngine_Klustron(rs1,
-                              table_name, rs2, table_name, chkparam);
+                              table_name, name1, rs2, table_name, name2, chkparam);
         if (rs1 != null) {
             DatabaseUtil.closeStatement(rs1.getStatement());
             DatabaseUtil.closeResultSet(rs1);
@@ -344,22 +361,35 @@ public class TDEngineV2DataChecker {
     }
 
      // Using stream is much faster than without using stream.
-    public static boolean checkTablesNoCDC_TDEngineToKlustron(Namespace argmap) throws Exception {
+    public static boolean checkTablesNoCDC_Wrapper(Namespace argmap,
+            String src, String dest
+            ) throws Exception {
         TDEngineV2ParserParam param = TDEngineV2ParserParam.fromNamespace(argmap);
-        ConnectParam srcparam = param.getSrcParam();
-        ConnectParam destparam = param.getDestParam();
+        ConnectParam td_conn_param = null, kl_conn_param = null;
+        String name1 = null, name2 = null;
+        if (src.equalsIgnoreCase("tdengine")) {
+            td_conn_param = param.getSrcParam();
+            kl_conn_param = param.getDestParam();
+            name1 = "src";
+            name2 = "dest";
+        } else {
+            td_conn_param = param.getDestParam();
+            kl_conn_param = param.getSrcParam();
+            name1 = "dest";
+            name2 = "src";
+        }
         Connection conn1 = TDEngineHelperV2.getTDEngineConnection(
-                                                                  srcparam.getHost(),
-                                                                  srcparam.getPort(),
-                                                                  srcparam.getUser(),
-                                                                  srcparam.getPassword(),
-                                                                  srcparam.getDb());
+                                                                  td_conn_param.getHost(),
+                                                                  td_conn_param.getPort(),
+                                                                  td_conn_param.getUser(),
+                                                                  td_conn_param.getPassword(),
+                                                                  td_conn_param.getDb());
         Connection conn2 = MysqlHelper.getMySQLConnection(
-                                                          destparam.getHost(),
-                                                          destparam.getPort(),
-                                                          destparam.getUser(),
-                                                          destparam.getPassword(),
-                                                          destparam.getDb());
+                                                          kl_conn_param.getHost(),
+                                                          kl_conn_param.getPort(),
+                                                          kl_conn_param.getUser(),
+                                                          kl_conn_param.getPassword(),
+                                                          kl_conn_param.getDb());
         Statement st1 = conn1.createStatement();
         Statement st2 = conn2.createStatement();
         List<String> reglist = new ArrayList<>();
@@ -393,9 +423,9 @@ public class TDEngineV2DataChecker {
             }
             boolean res = true;
             if (stablemap.containsKey(tb)) {
-                res = check_STableStream_TDEngine_Klustron(st1, st2, tb, stablemap, param);
+                res = check_STableStream_TDEngine_Klustron(st1, st2, tb, name1, name2, stablemap, param);
             } else {
-                res = check_RegTableStream_TDEngine_Klustron(st1, st2, tb, param);
+                res = check_RegTableStream_TDEngine_Klustron(st1, st2, tb, name1, name2, param);
             }
             if (res) {
                 System.out.printf("[%s] records are same!\n", tb);
@@ -416,22 +446,34 @@ public class TDEngineV2DataChecker {
     }
 
     // Using stream is much faster than without using stream.
-   public static boolean compareTablesNoCDC_TDEngineToKlustron(Namespace argmap) throws Exception {
+   public static boolean compareTablesNoCDC_Wrapper(Namespace argmap,
+                                                    String src, String dest) throws Exception {
        TDEngineV2ParserParam param = TDEngineV2ParserParam.fromNamespace(argmap);
-       ConnectParam srcparam = param.getSrcParam();
-       ConnectParam destparam = param.getDestParam();
+       ConnectParam td_conn_param = null, kl_conn_param = null;
+       String name1 = null, name2 = null;
+       if (src.equalsIgnoreCase("tdengine")) {
+           td_conn_param = param.getSrcParam();
+           kl_conn_param = param.getDestParam();
+           name1 = "src";
+           name2 = "dest";
+       } else {
+           td_conn_param = param.getDestParam();
+           kl_conn_param = param.getSrcParam();
+           name1 = "dest";
+           name2 = "src";
+       }
        Connection conn1 = TDEngineHelperV2.getTDEngineConnection(
-                                                                 srcparam.getHost(),
-                                                                 srcparam.getPort(),
-                                                                 srcparam.getUser(),
-                                                                 srcparam.getPassword(),
-                                                                 srcparam.getDb());
+                                                                 td_conn_param.getHost(),
+                                                                 td_conn_param.getPort(),
+                                                                 td_conn_param.getUser(),
+                                                                 td_conn_param.getPassword(),
+                                                                 td_conn_param.getDb());
        Connection conn2 = MysqlHelper.getMySQLConnection(
-                                                         destparam.getHost(),
-                                                         destparam.getPort(),
-                                                         destparam.getUser(),
-                                                         destparam.getPassword(),
-                                                         destparam.getDb());
+                                                         kl_conn_param.getHost(),
+                                                         kl_conn_param.getPort(),
+                                                         kl_conn_param.getUser(),
+                                                         kl_conn_param.getPassword(),
+                                                         kl_conn_param.getDb());
        Statement st1 = conn1.createStatement();
        Statement st2 = conn2.createStatement();
        List<String> reglist = new ArrayList<>();
@@ -461,9 +503,9 @@ public class TDEngineV2DataChecker {
                continue;
            }
            if (stablemap.containsKey(tb)) {
-               compare_STableStream_TDEngine_Klustron(st1, st2, tb, stablemap, param);
+               compare_STableStream_TDEngine_Klustron(st1, st2, tb, name1, name2, stablemap, param);
            } else {
-               compare_RegTableStream_TDEngine_Klustron(st1, st2, tb, param);
+               compare_RegTableStream_TDEngine_Klustron(st1, st2, tb, name1, name2, param);
            }
            long t2 = System.currentTimeMillis();
            System.out.printf("[%s] taking %d milliseconds\n", tb, (t2-t1));
@@ -476,11 +518,6 @@ public class TDEngineV2DataChecker {
        conn2.close();
        return ret;
    }
-
-    // Using stream is much faster than without using stream.
-    public static boolean ckeckTablesNoCDC_KlustronToTDEngine(Namespace argmap) throws Exception {
-        return false;
-    }
 
     public static Namespace parseArgs(String prog, String[] args) throws ArgumentParserException {
         ArgumentParser parser = ArgumentParsers.newFor(prog)
@@ -501,11 +538,7 @@ public class TDEngineV2DataChecker {
         if (src.equalsIgnoreCase(dest)) {
             throw new ArgumentParserException("src and dest can not be same!", null);
         }
-        if (src.equalsIgnoreCase("tdengine")) {
-            return checkTablesNoCDC_TDEngineToKlustron(argmap);
-        } else {
-            return ckeckTablesNoCDC_KlustronToTDEngine(argmap);
-        }
+        return checkTablesNoCDC_Wrapper(argmap, src, dest);
     }
 
     public static void main(String[] args)  {
