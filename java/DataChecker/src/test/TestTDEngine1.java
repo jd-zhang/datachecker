@@ -149,7 +149,7 @@ public class TestTDEngine1 {
         int limit = 100;
         TDEngineV2CheckParam param = new TDEngineV2CheckParam();
         int diff = TDEngineHelperV2.compare_TDEngine_Klustron(rs1,
-                  tbname, rs2, tbname, param);
+                  tbname, "src", rs2, tbname, "dest", param);
         if (diff == 0) {
             System.out.printf("Records are same\n");
         } else if (diff >= limit) {
@@ -195,7 +195,8 @@ public class TestTDEngine1 {
 
         long t1 = System.currentTimeMillis();
         // This test should be changed.
-        com.klustron.db.CheckResult res = TDEngineHelperV2.check_TDEngine_Klustron(rs1, null, rs2, null, null);
+        com.klustron.db.CheckResult res = TDEngineHelperV2.check_TDEngine_Klustron(rs1,
+                                              null, "src", rs2, null, "dest", null);
         System.out.println(res.getInfo());
         long t2 = System.currentTimeMillis();
         System.out.printf("time: %d milliseconds\n", (t2-t1));
