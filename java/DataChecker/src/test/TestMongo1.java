@@ -84,7 +84,7 @@ public class TestMongo1 {
         Connection conn1 = MysqlHelper.getMySQLConnection("192.168.0.15", 19422, "abc", "abc", "cdcdb");
         Statement st = conn1.createStatement();
         ResultSet rs = st.executeQuery("select * from " + tbname);
-        MongoDBHelper.compare_MongoDB_Klustron(mcur, rs);
+        MongoDBHelper.compare_MongoDB_Klustron(mcur, tbname, "src", rs, tbname, "dest");
 
         rs.close();
         st.close();

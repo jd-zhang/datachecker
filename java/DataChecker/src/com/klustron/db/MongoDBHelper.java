@@ -8,7 +8,9 @@ import org.bson.types.ObjectId;
 
 import com.mongodb.client.MongoClient;
 import com.mongodb.client.MongoClients;
+import com.mongodb.client.MongoCollection;
 import com.mongodb.client.MongoCursor;
+import com.mongodb.client.MongoDatabase;
 
 public class MongoDBHelper {
 
@@ -20,6 +22,23 @@ public class MongoDBHelper {
             uri = String.format("mongodb://%s:%s@%s:%d", host, port, user, pass);
         }
         return MongoClients.create(uri);
+    }
+
+    public static MongoCursor<Document> getMongoCursor(MongoDatabase mdb, String tbname) {
+        MongoCollection<Document> table = mdb.getCollection(tbname);
+        return table.find().sort(new Document("_id", 1)).cursor();
+    }
+
+    public static void closeCursor(MongoCursor<Document> mcur) {
+        if (mcur != null) {
+            mcur.close();
+        }
+    }
+
+    public static void closeClient(MongoClient client) {
+        if (client != null) {
+            client.close();
+        }
     }
 
     public static boolean checkRecord_MongoDB_Klustron(Document doc,
@@ -62,7 +81,9 @@ public class MongoDBHelper {
     }
 
     public static CheckResult check_MongoDB_Klustron(MongoCursor<Document> mcur,
-                                                     ResultSet rs
+                                                     String colname, String name1,
+                                                     ResultSet rs,
+                                                     String tbname, String name2
                                                      ) throws SQLException {
         boolean has1 = mcur.hasNext(), has2 = rs.next();
         CheckResult res = null;
@@ -71,8 +92,9 @@ public class MongoDBHelper {
             boolean same = checkRecord_MongoDB_Klustron(mdoc, rs);
             if (!same) {
                 String info = String.format(
-                    "The record in src is:%s, but the record in dest is:%s",
-                    getMongoDBRecordString(mdoc), getKlustronRecordString(rs));
+                    "[%s] The record in [%s] is:%s, but the record in %s is:%s",
+                    colname, name1, getMongoDBRecordString(mdoc),
+                    name2, getKlustronRecordString(rs));
                 res = new CheckResult(false, info);
                 break;
             }
@@ -83,24 +105,26 @@ public class MongoDBHelper {
             if (has1 && !has2) {
                 Document mdoc = mcur.next();
                 String info = String.format(
-                    "The record (%s) exists in src, but not in dest",
-                     getMongoDBRecordString(mdoc));
+                    "[%s] The record (%s) exists in %s, but not in %s",
+                     colname, getMongoDBRecordString(mdoc), name1, name2);
                 res = new CheckResult(false, info);
             } else if (!has1 && has2) {
                 String info = String.format(
-                    "The record (%s) exists in dest, but not in src",
-                    getKlustronRecordString(rs));
+                    "[%s] The record (%s) exists in %s, but not in %s",
+                    colname, getKlustronRecordString(rs), name2, name1);
                 res = new CheckResult(false, info);
             }
         }
         if (res == null) {
-            res = new CheckResult(true, "records are same");
+            res = new CheckResult(true, String.format("[%s] records are same", colname));
         }
         return res;
     }
 
     public static boolean compare_MongoDB_Klustron(MongoCursor<Document> mcur,
-                                                     ResultSet rs
+                                                   String colname, String name1,
+                                                     ResultSet rs,
+                                                     String tbname, String name2
                                                      ) throws SQLException {
         boolean has1 = mcur.hasNext(), has2 = rs.next();
         Document mdoc = null;
@@ -114,8 +138,8 @@ public class MongoDBHelper {
             String kid = rs.getString("__sys_obj_id__");
             int cmp = mid.compareTo(kid);
             if (cmp < 0) {
-                System.out.printf("The record exists in src, but not in dest:%s\n",
-                                  getMongoDBRecordString(mdoc));
+                System.out.printf("[%s] The record exists in %s, but not in %s:%s\n",
+                                  colname, name1, name2, getMongoDBRecordString(mdoc));
                 has1 = mcur.hasNext();
                 mdoc = null;
                 if (has1) {
@@ -124,16 +148,16 @@ public class MongoDBHelper {
                 }
                 res = false;
             } else if (cmp > 0) {
-                System.out.printf("The record exists in dest, but not in src:%s\n",
-                                  getKlustronRecordString(rs));
+                System.out.printf("[%s] The record exists in %s, but not in %s:%s\n",
+                                  colname, name2, name1, getKlustronRecordString(rs));
                 has2 = rs.next();
                 res = false;
             } else {
                 boolean same = checkRecord_MongoDB_Klustron_NoId(mdoc, rs);
                 if (!same) {
-                    System.out.printf("the record in src is:%s, but the record in dest is:%s\n",
-                                      getMongoDBRecordString(mdoc),
-                                      getKlustronRecordString(rs));
+                    System.out.printf("[%s] the record in %s is:%s, but the record in %s is:%s\n",
+                                      colname, name1, getMongoDBRecordString(mdoc),
+                                      name2, getKlustronRecordString(rs));
                     res = false;
                 }
                 has1 = mcur.hasNext();
@@ -145,8 +169,8 @@ public class MongoDBHelper {
             }
         }
         while (has1) {
-            System.out.printf("The record exists in src, but not in dest:%s\n",
-                              getMongoDBRecordString(mdoc));
+            System.out.printf("[%s] The record exists in %s, but not in %s:%s\n",
+                              colname, name1, name2, getMongoDBRecordString(mdoc));
             has1 = mcur.hasNext();
             mdoc = null;
             if (has1) {
@@ -155,12 +179,11 @@ public class MongoDBHelper {
             res = false;
         }
         while (has2) {
-            System.out.printf("The record exists in dest, but not in src:%s\n",
-                              getKlustronRecordString(rs));
+            System.out.printf("[%s] The record exists in %s, but not in %s:%s\n",
+                              colname, name2, name1, getKlustronRecordString(rs));
             has2 = rs.next();
             res = false;
         }
         return res;
     }
-
 }
