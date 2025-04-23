@@ -84,9 +84,6 @@ public class MongoDBDataChecker {
         if (src.equalsIgnoreCase(dest)) {
             throw new ArgumentParserException("src and dest can not be same !", null);
         }
-        if (src.equalsIgnoreCase("klustron")) {
-            throw new ArgumentParserException("Only mongodb to klustron is supported currently !", null);
-        }
         return checkTablesNoCDC_Wrapper(argmap, src, dest);
     }
 
