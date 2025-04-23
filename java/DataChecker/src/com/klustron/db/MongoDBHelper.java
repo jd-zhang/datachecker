@@ -19,7 +19,7 @@ public class MongoDBHelper {
         if (user == null || user.trim().equalsIgnoreCase("")) {
             uri = String.format("mongodb://%s:%d", host, port);
         } else {
-            uri = String.format("mongodb://%s:%s@%s:%d", host, port, user, pass);
+            uri = String.format("mongodb://%s:%s@%s:%d", user,pass,host,port);
         }
         return MongoClients.create(uri);
     }
