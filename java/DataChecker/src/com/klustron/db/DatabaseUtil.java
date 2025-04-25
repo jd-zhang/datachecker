@@ -196,4 +196,12 @@ public class DatabaseUtil {
             }
         }
     }
+
+    public static Statement getStatement(Connection conn) {
+        try {
+            return conn.createStatement();
+        } catch (SQLException ex) {
+            return null;
+        }
+    }
 }
