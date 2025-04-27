@@ -117,8 +117,8 @@ public class TDEngineV2DataChecker {
                     if (!res.isSame()) {
                         System.out.println(res.getInfo());
                         retres.setSame(res.isSame());
-                        retres.setInfo(res.getInfo());
-                        break;
+                        //retres.setInfo(res.getInfo());
+                        //break;
                     }
                     rs1 = null;
                     rs2 = null;
@@ -299,10 +299,9 @@ public class TDEngineV2DataChecker {
             }
             ResultSet rs1 = st1.executeQuery(sql1);
             ResultSet rs2 = st2.executeQuery(sql2);
-            int cnt = TDEngineHelperV2.compare_TDEngine_Klustron(rs1,
+            TDEngineHelperV2.compare_TDEngine_Klustron(rs1,
                           subtb, name1, rs2, stable_name, name2, chkparam);
-
-            chkparam.addToTotalMax(cnt);
+            // chkparam.addToTotalMax(cnt);
         }
     }
 
@@ -329,7 +328,7 @@ public class TDEngineV2DataChecker {
         }
         ResultSet rs1 = DatabaseUtil.getResultSetStream(st1, sql1);
         ResultSet rs2 = DatabaseUtil.getResultSetStream(st2, sql2);
-        int cnt = TDEngineHelperV2.compare_TDEngine_Klustron(rs1,
+        TDEngineHelperV2.compare_TDEngine_Klustron(rs1,
                               table_name, name1, rs2, table_name, name2, chkparam);
         if (rs1 != null) {
             DatabaseUtil.closeStatement(rs1.getStatement());
@@ -339,15 +338,7 @@ public class TDEngineV2DataChecker {
             DatabaseUtil.closeStatement(rs2.getStatement());
             DatabaseUtil.closeResultSet(rs2);
         }
-        chkparam.addToTotalMax(cnt);
-    }
-
-    // This use stream to read records, it is much faster.
-    // it takes 225 seconds to compare 64 million records.
-    public static CheckResult checkTableStream_Klustron_TDEngine(
-        Statement st1, Statement st2, String table_name, TDEngineV2CheckParam param)
-            throws SQLException, IOException, InterruptedException {
-        return null;
+        //chkparam.addToTotalMax(cnt);
     }
 
     private static String getCountSQL(String tbname, String stt, String ett, List<String> cols) {
@@ -509,6 +500,9 @@ public class TDEngineV2DataChecker {
            }
            long t2 = System.currentTimeMillis();
            System.out.printf("[%s] taking %d milliseconds\n", tb, (t2-t1));
+           if (param.getCheckParam().shouldStop()) {
+               break;
+           }
        }
        long tt2 = System.currentTimeMillis();
        System.out.printf("total time: %d seconds\n", (tt2-tt1)/1000);

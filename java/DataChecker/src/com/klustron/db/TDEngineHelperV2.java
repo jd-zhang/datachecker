@@ -338,6 +338,8 @@ public class TDEngineHelperV2 {
         String info = "Records are same";
         boolean same = true;
         boolean has1 = rs1.next(), has2 = rs2.next();
+        int threshold = param.getTableMax();
+        int dupcnt = 0;
         Timestamp prevts2 = null;
         String fmt = String.format("0.%sE0", "#".repeat(param.getDoublePrecision() - 1));
         DecimalFormat df = new DecimalFormat(fmt);
@@ -345,8 +347,11 @@ public class TDEngineHelperV2 {
             Timestamp ts2 = rs2.getTimestamp(1);
             if (prevts2 != null && SqlResultComparator.checkTimestamp(ts2, prevts2)) {
                 String recstr = SqlResultHelper.getRecordAsString(rs2, colnames2, false);
-                System.out.printf("[%s] The record is duplicate in %s: %s\n",
+                if (dupcnt < threshold) {
+                    System.out.printf("[%s] The record is duplicate in %s: %s\n",
                                   subtb, name2, recstr);
+                }
+                dupcnt++;
                 has2 = rs2.next();
                 continue;
             }
@@ -369,12 +374,25 @@ public class TDEngineHelperV2 {
                                  subtb, name1, name2, recstr);
             same = false;
         }
-        if (has2 && !has1) {
+        while (has2 && !has1) {
+            Timestamp ts2 = rs2.getTimestamp(1);
+            if (prevts2 != null && SqlResultComparator.checkTimestamp(ts2, prevts2)) {
+                String recstr = SqlResultHelper.getRecordAsString(rs2, colnames2, false);
+                if (dupcnt < threshold) {
+                    System.out.printf("[%s] The record is duplicate in %s: %s\n",
+                                  subtb, name2, recstr);
+                }
+                dupcnt++;
+                has2 = rs2.next();
+                continue;
+            }
             String recstr = SqlResultHelper.getRecordAsString(rs2, colnames2, false);
             info = String.format("[%s] record exists in %s, but not in %s:%s\n",
                                  subtb, name2, name1, recstr);
             same = false;
+            break;
         }
+        param.addToTotalMax(dupcnt);
         return new CheckResult(same, info);
     }
 
@@ -503,12 +521,19 @@ public class TDEngineHelperV2 {
             diffcnt++;
         }
         while (diffcnt < threshold && has2) {
+            Timestamp ts2 = rs2.getTimestamp(1);
+            if (prev2 != null && ts2.equals(prev2)) {
+                has2 = rs2.next();
+                continue;
+            }
+            prev2 = ts2;
             String recstr = SqlResultHelper.getRecordAsString(rs2, colnames2, false);
             System.out.printf("[%s] record exists in %s, but not in %s:%s\n",
                               tbname1, name2, name1, recstr);
             has1 = rs2.next();
             diffcnt++;
         }
+        param.addToTotalMax(diffcnt);
         return diffcnt;
     }
 
