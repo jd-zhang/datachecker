@@ -423,7 +423,7 @@ public class TDEngineV2DataChecker {
             }
             long t2 = System.currentTimeMillis();
             System.out.printf("[%s] taking %d milliseconds\n", tb, (t2-t1));
-            if (!res) { // for debugging
+            if (!res && param.getCheckParam().isCheckDebug()) {
                 break;
             }
         }
