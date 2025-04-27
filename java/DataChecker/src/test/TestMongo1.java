@@ -3,8 +3,6 @@ package test;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.Statement;
-import java.util.ArrayList;
-import java.util.List;
 
 import org.bson.Document;
 
@@ -50,26 +48,37 @@ public class TestMongo1 {
         MongoDatabase olddb = client.getDatabase("cdcdb");
         olddb.drop();
         MongoDatabase db = client.getDatabase("cdcdb");
+        long t1 = System.currentTimeMillis();
+        String[] types = new String[] {"type1", "type2", "type3"};
         for (int i = 0; i < 4; i++) {
             String tbname = "tb"+i;
             db.createCollection(tbname);
             MongoCollection<Document> table = db.getCollection(tbname);
-            for (int j = 0; j < 100; j++) {
+            int count=100000;
+            for (int j = 0; j < count; j++) {
                 Document doc = new Document();
                 doc.put("name", "name"+j);
+                Document extdoc = new Document();
+                extdoc.put("type", types[j%types.length]);
+                extdoc.put("info1", "extra info");
+                doc.put("extra", extdoc);
                 doc.put("seqno", j);
                 table.insertOne(doc);
             }
         }
+        long t2 = System.currentTimeMillis();
+        System.out.printf("taking %d milliseconds\n", (t2-t1));
 
         for (int i = 0; i < 4; i++) {
             String tbname = "tb"+i;
             MongoCollection<Document> table = db.getCollection(tbname);
-            List<Document> reclist =
-                table.find().sort(new Document("_id", 1)).into(new ArrayList<>());
-            for (Document doc:reclist) {
-                System.out.println(doc.toJson());
-            }
+//            List<Document> reclist =
+//                table.find().sort(new Document("_id", 1)).into(new ArrayList<>());
+//            for (Document doc:reclist) {
+//                System.out.println(doc.toJson());
+//            }
+            long sz = table.countDocuments();
+            System.out.printf("[%s] %d records\n", tbname, sz);
         }
 
         client.close();
@@ -95,7 +104,7 @@ public class TestMongo1 {
 
     public static void main(String[] args) throws Exception {
         // test1();
-        //test2();
-        test3();
+        test2();
+       // test3();
     }
 }

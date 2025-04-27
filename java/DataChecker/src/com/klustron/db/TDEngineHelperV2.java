@@ -190,6 +190,8 @@ public class TDEngineHelperV2 {
                     conds[i-1] = String.format("%s=%d", cols[i-1], tdrs.getLong(i));
                     break;
                 case Types.FLOAT:
+                    conds[i-1] = String.format("%s=%f", cols[i-1], tdrs.getFloat(i));
+                    break;
                 case Types.DOUBLE:
                     conds[i-1] = String.format("%s=%f", cols[i-1], tdrs.getDouble(i));
                     break;
@@ -237,18 +239,33 @@ public class TDEngineHelperV2 {
                     long iv2 = rs2.getLong(i);
                     if (iv1 != iv2) {
                         if (debug) {
-                            System.out.printf("diff colum name:%s\n", colnames[i-1]);
+                            System.out.printf("diff colum name:%s, %s <-> %s\n",
+                                              colnames[i-1], Long.toString(iv1),
+                                              Long.toString(iv2));
                         }
                         return false;
                     }
                     break;
                 case Types.FLOAT:
+                    float fv1 = rs1.getFloat(i);
+                    float fv2 = rs2.getFloat(i);
+                    if (fv1 != fv1) {
+                        if (debug) {
+                            System.out.printf("diff colum name:%s, %s <-> %s\n",
+                                              colnames[i-1], Float.toString(fv1),
+                                              Float.toString(fv2));
+                        }
+                        return false;
+                    }
+                    break;
                 case Types.DOUBLE:
                     double dv1 = DatabaseUtil.reducePrecision(rs1.getDouble(i), df);
                     double dv2 = DatabaseUtil.reducePrecision(rs2.getDouble(i), df);
                     if (dv1 != dv2) {
                         if (debug) {
-                            System.out.printf("diff colum name:%s\n", colnames[i-1]);
+                            System.out.printf("diff colum name:%s, %s <-> %s\n",
+                                              colnames[i-1], Double.toString(dv1),
+                                              Double.toString(dv2));
                         }
                         return false;
                     }
@@ -258,7 +275,9 @@ public class TDEngineHelperV2 {
                     boolean bv2 = rs2.getBoolean(i);
                     if (bv1 != bv2) {
                         if (debug) {
-                            System.out.printf("diff colum name:%s\n", colnames[i-1]);
+                            System.out.printf("diff colum name:%s, %s <-> %s\n",
+                                              colnames[i-1], Boolean.toString(bv1),
+                                              Boolean.toString(bv2));
                         }
                         return false;
                     }
@@ -268,7 +287,9 @@ public class TDEngineHelperV2 {
                     Timestamp tsv2 = rs2.getTimestamp(i);
                     if (!SqlResultComparator.checkTimestamp(tsv1, tsv2)) {
                         if (debug) {
-                            System.out.printf("diff colum name:%s\n", colnames[i-1]);
+                            System.out.printf("diff colum name:%s, %s <-> %s\n",
+                                              colnames[i-1], tsv1.toString(),
+                                              tsv2.toString());
                         }
                         return false;
                     }
@@ -280,7 +301,8 @@ public class TDEngineHelperV2 {
                     String nstrv2 = rs2.getString(i);
                     if (!SqlResultComparator.checkString(nstrv1, nstrv2)) {
                         if (debug) {
-                            System.out.printf("diff colum name:%s\n", colnames[i-1]);
+                            System.out.printf("diff colum name:%s, %s <-> %s\n",
+                                              colnames[i-1], nstrv1, nstrv2);
                         }
                         return false;
                     }
@@ -292,7 +314,8 @@ public class TDEngineHelperV2 {
                     String strv2 = rs1.getString(i);
                     if (!SqlResultComparator.checkString(strv1, strv2)) {
                         if (debug) {
-                            System.out.printf("diff colum name:%s\n", colnames[i-1]);
+                            System.out.printf("diff colum name:%s, %s <-> %s\n",
+                                              colnames[i-1], strv1, strv2);
                         }
                         return false;
                     }
@@ -374,6 +397,13 @@ public class TDEngineHelperV2 {
                     }
                     break;
                 case Types.FLOAT:
+                    float fv1 = rs1.getFloat(i);
+                    float fv2 = rs2.getFloat(i);
+                    cmp = Float.compare(fv1, fv2);
+                    if (cmp != 0) {
+                        return cmp;
+                    }
+                    break;
                 case Types.DOUBLE:
                     double dv1 = DatabaseUtil.reducePrecision(rs1.getDouble(i), df);
                     double dv2 = DatabaseUtil.reducePrecision(rs2.getDouble(i), df);
