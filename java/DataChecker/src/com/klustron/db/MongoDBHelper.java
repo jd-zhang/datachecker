@@ -139,6 +139,7 @@ public class MongoDBHelper {
             String mid = mdoc.getObjectId("_id").toHexString();
             String kid = rs.getString("__sys_obj_id__");
             int cmp = mid.compareTo(kid);
+            //System.out.printf("mid:%s, kid:%s\n", mid, kid);
             if (cmp < 0) {
                 System.out.printf("[%s] The record exists in %s, but not in %s:%s\n",
                                   colname, name1, name2, getMongoDBRecordString(mdoc));

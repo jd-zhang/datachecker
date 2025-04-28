@@ -54,7 +54,7 @@ public class TestMongo1 {
             String tbname = "tb"+i;
             db.createCollection(tbname);
             MongoCollection<Document> table = db.getCollection(tbname);
-            int count=100000;
+            int count=20000;
             for (int j = 0; j < count; j++) {
                 Document doc = new Document();
                 doc.put("name", "name"+j);

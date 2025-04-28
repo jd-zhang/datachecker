@@ -73,7 +73,7 @@ public class MongoDBDataChecker {
                     long t1 = System.currentTimeMillis();
                     System.out.printf("checking table %s ...\n", tb);
                     mcur = MongoDBHelper.getMongoCursor(mdb, tb);
-                    String sql = String.format("select * from %s", tb);
+                    String sql = String.format("select * from %s order by __sys_obj_id__", tb);
                     rs = DatabaseUtil.getResultSet(st, sql);
                     boolean same = MongoDBHelper.compare_MongoDB_Klustron(mcur, tb, name1, rs, tb, name2);
                     if (same) {
