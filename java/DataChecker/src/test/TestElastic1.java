@@ -11,6 +11,7 @@ import org.elasticsearch.client.RestClient;
 import com.klustron.db.ElasticSearchHelper;
 
 import co.elastic.clients.elasticsearch.ElasticsearchClient;
+import co.elastic.clients.elasticsearch._types.ScriptSortType;
 import co.elastic.clients.elasticsearch._types.SortOrder;
 import co.elastic.clients.elasticsearch.core.ScrollResponse;
 import co.elastic.clients.elasticsearch.core.SearchResponse;
@@ -125,10 +126,53 @@ public class TestElastic1 {
         esclient.close();
     }
 
+    // scroll search.
+    public static void test4(String tbname) throws Exception {
+        String proto = "http";
+        //String host = "192.168.0.16";
+        String host="localhost"; // ssh tunel;
+        int port = 9200;
+        //String user="elastic";
+        //String password="dVBkLeavbN7PtOvj2lxC";
+        ElasticsearchClient esclient = ElasticSearchHelper.getElasticSearchClient(
+            proto, host, port, "", "");
+        SearchResponse<Document> resp = esclient.search(c-> c.index(tbname).
+            query(q->q.matchAll(ma->ma)).
+            sort(s -> s.script(ss -> ss
+                               .type(ScriptSortType.String)
+                               .script(sc -> sc
+                                       .source(".params._id")
+                                       .lang("painless"))
+                               .order(SortOrder.Desc))).
+            size(10).scroll(t -> t.time("2m")), Document.class);
+        resp.hits().hits().forEach(hit-> {
+            System.out.printf("id:%s, doc:%s\n", hit.id(), hit.source().toJson());
+        });
+
+
+        String sid = resp.scrollId();
+        System.out.printf("scrollid:%s\n",sid);
+        while(true) {
+            ScrollResponse<Document> scrollres = esclient.scroll(c -> c.
+                scrollId(sid).scroll(t->t.time("2m")), Document.class);
+            if (scrollres.hits().hits().isEmpty()) {
+                esclient.clearScroll(c->c.scrollId(sid));
+                break;
+            } else {
+                scrollres.hits().hits().forEach(hit-> {
+                    System.out.printf("id:%s, doc:%s\n", hit.id(), hit.source().toJson());
+                });
+            }
+        }
+
+        esclient.close();
+    }
+
     public static void main(String[] args) throws Exception {
         //test1();
         //test1("kunlun2");
         //test2("kunlun2");
-        test3("kunlun2");
+       // test3("kunlun2");
+        test4("kunlun2");
     }
 }
