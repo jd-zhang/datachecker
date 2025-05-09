@@ -7,10 +7,9 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
-import java.util.NoSuchElementException;
-import java.util.concurrent.ConcurrentLinkedDeque;
 import java.util.regex.Pattern;
 
 import com.klustron.db.CheckResult;
@@ -35,9 +34,42 @@ public class TDEngineV2DataChecker {
         }
     }
 
+    public static class SubTableCheckThreadArg {
+        LinkedList<String[]> joblist;
+        boolean eof;
+        boolean shouldStop;
+
+        public SubTableCheckThreadArg(LinkedList<String[]> lst) {
+            this.joblist = lst;
+            this.eof = false;
+            shouldStop = false;
+        }
+
+        public synchronized void setEOF(boolean bv) {
+            this.eof = bv;
+        }
+
+        public synchronized boolean eof() {
+            return joblist.isEmpty() && eof;
+        }
+
+        public synchronized void addJob(String[] job) {
+            joblist.addLast(job);
+        }
+
+        public synchronized String[] getJob() {
+            if(joblist.isEmpty()) {
+                return null;
+            } else {
+                return joblist.pollFirst();
+            }
+        }
+
+    }
+
     public static class SubTableCheckThread_TDEngineKlustron extends Thread {
         // For String[], it is [subtb, sql1, table_name, sql2]
-        private ConcurrentLinkedDeque<String[]> subque;
+        private SubTableCheckThreadArg arg;
         private TDEngineV2ParserParam param = null;
         private CheckResult retres = null;
         private boolean useStream = false;
@@ -50,14 +82,14 @@ public class TDEngineV2DataChecker {
 
         public SubTableCheckThread_TDEngineKlustron(
                 TDEngineV2ParserParam param,
-                ConcurrentLinkedDeque<String[]> subque,
+                SubTableCheckThreadArg thrarg,
                 CheckResult retres,
                 String n1,
                 String n2,
                 boolean usestream
                 ) {
             super();
-            this.subque = subque;
+            this.arg = thrarg;
             this.param = param;
             this.retres = retres;
             this.name1 = n1;
@@ -87,9 +119,17 @@ public class TDEngineV2DataChecker {
             ResultSet rs2 = null;
             try {
                 while (true) {
-                    String[] items = subque.removeFirst();
-                    if (items == null) {
+                    if (chkparam.isCheckDebug() && arg.shouldStop) {
                         break;
+                    }
+                    String[] items = arg.getJob();
+                    if (items == null) {
+                        if (arg.eof()) {
+                            break;
+                        } else {
+                            ThreadUtil.sleep(200);
+                            continue;
+                        }
                     }
                     String subtb = items[0];
                     String sql1 = items[1];
@@ -117,17 +157,18 @@ public class TDEngineV2DataChecker {
                     if (!res.isSame()) {
                         System.out.println(res.getInfo());
                         retres.setSame(res.isSame());
+                        if (chkparam.isCheckDebug()) {
+                            arg.shouldStop = true;
+                        }
                         //retres.setInfo(res.getInfo());
                         //break;
                     }
                     rs1 = null;
                     rs2 = null;
                 }
-            } catch (NoSuchElementException ex) {
-                // No op currently.
-            } catch(SQLException ex) {
-                ex.printStackTrace();
-            }finally {
+            } catch (SQLException ex) {
+                // Nothing to do currently.
+            } finally {
                 DatabaseUtil.closeResultSet(rs1);
                 DatabaseUtil.closeResultSet(rs2);
                 DatabaseUtil.closeStatement(st1);
@@ -151,8 +192,23 @@ public class TDEngineV2DataChecker {
         boolean ret = true;
         TDEngineV2CheckParam chkparam = param.getCheckParam();
         int threads = chkparam.getThreadCount();
-        ConcurrentLinkedDeque<String[]> subque = new ConcurrentLinkedDeque<String[]>();
-        ConcurrentLinkedDeque<String[]> streamq = new ConcurrentLinkedDeque<String[]>();
+        LinkedList<String[]> subque = new LinkedList<String[]>();
+        SubTableCheckThreadArg subarg = new SubTableCheckThreadArg(subque);
+        LinkedList<String[]> streamq = new LinkedList<String[]>();
+        SubTableCheckThreadArg streamarg = new SubTableCheckThreadArg(streamq);
+        Thread[] thrs = new Thread[threads];
+        CheckResult[] chkresarr = new CheckResult[threads];
+        for (int i = 0; i < threads; i++) {
+            CheckResult res = new CheckResult();
+            thrs[i] = new SubTableCheckThread_TDEngineKlustron(
+                              param, subarg, res, name1, name2, false);
+            chkresarr[i] = res;
+            thrs[i].start();
+        }
+        CheckResult streamres = new CheckResult();
+        Thread streamthr = new SubTableCheckThread_TDEngineKlustron(
+                                   param, streamarg, streamres, name1, name2, true);
+        streamthr.start();
         // Set this currently, because TDEngine V2 does not support stream.
         int streamlimit = Integer.MAX_VALUE;
         for (String subtb: subtbs) {
@@ -187,20 +243,8 @@ public class TDEngineV2DataChecker {
                 subque.addLast(items);
             }
         }
-
-        Thread[] thrs = new Thread[threads];
-        CheckResult[] chkresarr = new CheckResult[threads];
-        for (int i = 0; i < threads; i++) {
-            CheckResult res = new CheckResult();
-            thrs[i] = new SubTableCheckThread_TDEngineKlustron(
-                              param, subque, res, name1, name2, false);
-            chkresarr[i] = res;
-            thrs[i].start();
-        }
-        CheckResult streamres = new CheckResult();
-        Thread streamthr = new SubTableCheckThread_TDEngineKlustron(
-                                   param, streamq, streamres, name1, name2, true);
-        streamthr.start();
+        subarg.setEOF(true);
+        streamarg.setEOF(true);
 
         for (int i = 0; i < threads; i++) {
             ThreadUtil.joinThread(thrs[i]);
