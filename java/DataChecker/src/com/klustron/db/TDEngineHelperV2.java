@@ -343,7 +343,7 @@ public class TDEngineHelperV2 {
         Timestamp prevts2 = null;
         String fmt = String.format("0.%sE0", "#".repeat(param.getDoublePrecision() - 1));
         DecimalFormat df = new DecimalFormat(fmt);
-        if (param.isCheckDebug()) {
+        if (false && param.isCheckDebug()) {
             System.out.printf("[%s] start checking sub table\n", subtb);
         }
         while (has1 && has2) {
@@ -396,7 +396,7 @@ public class TDEngineHelperV2 {
             break;
         }
         param.addToTotalMax(dupcnt);
-        if (param.isCheckDebug()) {
+        if (false && param.isCheckDebug()) {
             System.out.printf("[%s] end checking sub table\n", subtb);
         }
         return new CheckResult(same, info);

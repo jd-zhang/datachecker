@@ -135,7 +135,7 @@ public class TDEngineV2DataChecker {
                     String sql1 = items[1];
                     String tbname = items[2];
                     String sql2 = items[3];
-                    if (chkparam.isCheckDebug()) {
+                    if (chkparam.isSqlDebug()) {
                         System.out.printf("checking sub table %s\n", subtb);
                         System.out.printf("sql1:%s\n", sql1);
                         System.out.printf("sql2:%s\n", sql2);
@@ -212,6 +212,9 @@ public class TDEngineV2DataChecker {
         // Set this currently, because TDEngine V2 does not support stream.
         int streamlimit = Integer.MAX_VALUE;
         for (String subtb: subtbs) {
+            if(chkparam.isCheckDebug() && (subarg.shouldStop || streamarg.shouldStop)) {
+                break;
+            }
             String sql = String.format("select %s from %s", String.join(",", tagcols), subtb);
             if (chkparam.isSqlDebug()) {
                 System.out.printf("sql:%s\n", sql);
