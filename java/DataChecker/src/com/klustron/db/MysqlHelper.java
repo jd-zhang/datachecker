@@ -74,159 +74,160 @@ public class MysqlHelper {
              props.setProperty("serverTimezone", "Asia/Shanghai");
              String url = "jdbc:" + proto+"://" + host + ":" + port + "/" + dbname;
              try {
-                 return DriverManager.getConnection(url, props);
+                 Connection conn =  DriverManager.getConnection(url, props);
+                 return conn;
              } catch (Exception ex) {
                  ex.printStackTrace();
                  return null;
              }
-         }
+    }
 
 
-        public static List<String> getPrimaryKeyList(Statement st, String table) throws SQLException {
-            ResultSet rs = st.executeQuery(String.format("show keys from %s where key_name='PRIMARY'", table));
-            List<String> res = new ArrayList<>();
-            while (rs.next()) {
-               res.add(rs.getString("Column_name"));
-            }
-            rs.close();
-            return res;
+    public static List<String> getPrimaryKeyList(Statement st, String table) throws SQLException {
+        ResultSet rs = st.executeQuery(String.format("show keys from %s where key_name='PRIMARY'", table));
+        List<String> res = new ArrayList<>();
+        while (rs.next()) {
+            res.add(rs.getString("Column_name"));
         }
+        rs.close();
+        return res;
+    }
 
-        public static List<String> getUniqueKeyList(Statement st, String table) throws SQLException {
-            ResultSet rs = st.executeQuery(String.format("show keys from %s where non_unique=0", table));
-            List<String> res = new ArrayList<>();
-            while (rs.next()) {
-               res.add(rs.getString("Column_name"));
-            }
-            rs.close();
-            return res;
+    public static List<String> getUniqueKeyList(Statement st, String table) throws SQLException {
+        ResultSet rs = st.executeQuery(String.format("show keys from %s where non_unique=0", table));
+        List<String> res = new ArrayList<>();
+        while (rs.next()) {
+            res.add(rs.getString("Column_name"));
         }
+        rs.close();
+        return res;
+    }
 
-        public static List<String> getColumnNames(Statement st, String table) throws SQLException {
-            ResultSet rs = st.executeQuery(String.format("select * from %s limit 1", table));
-            List<String> res = DatabaseUtil.getColumnNameList(rs);
-            rs.close();
-            return res;
+    public static List<String> getColumnNames(Statement st, String table) throws SQLException {
+        ResultSet rs = st.executeQuery(String.format("select * from %s limit 1", table));
+        List<String> res = DatabaseUtil.getColumnNameList(rs);
+        rs.close();
+        return res;
+    }
+
+    public static List<String> getTableNames(Statement st) throws SQLException {
+        ResultSet rs = st.executeQuery("show tables");
+        List<String> res = new ArrayList<>();
+        while (rs.next()) {
+            res.add(rs.getString(1));
         }
+        rs.close();
+        return res;
+    }
 
-        public static List<String> getTableNames(Statement st) throws SQLException {
-            ResultSet rs = st.executeQuery("show tables");
-            List<String> res = new ArrayList<>();
-            while (rs.next()) {
-                res.add(rs.getString(1));
-            }
-            rs.close();
-            return res;
+    public static void dumpTableToFile(Statement st, String table_name, String cols,
+                                       String orderby, long count, long limit, String outfile,
+                                       boolean withcol) throws IOException, SQLException {
+        if (orderby == null) {
+            orderby = cols;
         }
-
-        public static void dumpTableToFile(Statement st, String table_name, String cols,
-                                           String orderby, long count, long limit, String outfile,
-                                           boolean withcol) throws IOException, SQLException {
-            if (orderby == null) {
-                orderby = cols;
-            }
-            PrintStream ps = new PrintStream(new FileOutputStream(new File(outfile)));
-            long curoff = 0;
-            while (curoff < count) {
-                String sql = String.format("select %s from %s order by %s limit %d offset %d",
-                                           cols, table_name, orderby, limit, curoff);
-                ResultSet rs = st.executeQuery(sql);
-                curoff += limit;
-                SqlResultDumper.DumpResultToStream(rs, ps, withcol);
-                rs.close();
-            }
-            ps.close();
-        }
-
-        public static void dumpTableToFileStream(Statement st, String table_name, String cols,
-                                           String orderby, String outfile,
-                                           boolean withcol) throws IOException, SQLException {
-            if (orderby == null) {
-                orderby = cols;
-            }
-            PrintStream fps = new PrintStream(new FileOutputStream(new File(outfile)));
-            String sql = String.format("select %s from %s order by %s",
-                                       cols, table_name, orderby);
-            Connection conn = st.getConnection();
-            PreparedStatement ps = conn.prepareStatement(sql,
-                                                         ResultSet.TYPE_FORWARD_ONLY,
-                                                         ResultSet.CONCUR_READ_ONLY);
-            ps.setFetchSize(Integer.MIN_VALUE);
-            ResultSet rs = ps.executeQuery();
-            SqlResultDumper.DumpResultToStream(rs, fps, withcol);
-            rs.close();
-            ps.close();
-            fps.close();
-        }
-
-        public static ResultSet getResultSet(Statement st, String table_name, String cols,
-                                           String orderby, long limit, long offset) throws SQLException {
-            if (orderby == null) {
-                orderby = cols;
-            }
+        PrintStream ps = new PrintStream(new FileOutputStream(new File(outfile)));
+        long curoff = 0;
+        while (curoff < count) {
             String sql = String.format("select %s from %s order by %s limit %d offset %d",
-                                       cols, table_name, orderby, limit, offset);
+                                       cols, table_name, orderby, limit, curoff);
             ResultSet rs = st.executeQuery(sql);
-            return rs;
-        }
-
-        public static ResultSet getResultSet(Statement st, String table_name, String cols,
-                                                   String orderby) throws SQLException {
-                    if (orderby == null) {
-                        orderby = cols;
-                    }
-                    String sql = String.format("select %s from %s order by %s",
-                                               cols, table_name, orderby);
-                    st.setFetchSize(20000);
-                    ResultSet rs = st.executeQuery(sql);
-                    return rs;
-                }
-
-        public static ResultSet getResultSetStream(Statement st, String table_name, String cols,
-                                             String orderby) throws SQLException {
-              if (orderby == null) {
-                  orderby = cols;
-              }
-              String sql = String.format("select %s from %s order by %s",
-                                         cols, table_name, orderby);
-              Connection conn = st.getConnection();
-              PreparedStatement ps = conn.prepareStatement(sql, ResultSet.TYPE_FORWARD_ONLY,
-                                                           ResultSet.CONCUR_READ_ONLY);
-              ps.setFetchSize(Integer.MIN_VALUE);
-              ResultSet rs = ps.executeQuery();
-              return rs;
-          }
-
-
-        public static Map<String, String> getDefaultCollation(Statement st) throws SQLException {
-            String sql = "show charset";
-            ResultSet rs = st.executeQuery(sql);
-            Map<String, String> resmap = new HashMap<>();
-            while (rs.next()) {
-                String name1 = rs.getString(1);
-                String name2 = rs.getString(3);
-                resmap.put(name1, name2);
-            }
+            curoff += limit;
+            SqlResultDumper.DumpResultToStream(rs, ps, withcol);
             rs.close();
-            return resmap;
         }
+        ps.close();
+    }
 
-        public static Map<String, String> getColumnCollation(Statement st,
-              String dbname, String table_name) throws SQLException {
-            String sql = String.format("select COLUMN_NAME, CHARACTER_SET_NAME, COLLATION_NAME, "
-                    + "COLUMN_TYPE from information_schema.columns where table_name='%s' and table_schema='%s'",
-                      table_name, dbname);
-            Map<String, String> resmap = new HashMap<>();
-            ResultSet rs = st.executeQuery(sql);
-            while (rs.next()) {
-                String name1 = rs.getString(1);
-                String name2 = rs.getString(3);
-                if (rs.wasNull()) {
-                    continue;
-                }
-                resmap.put(name1, name2);
-            }
-            rs.close();
-            return resmap;
+    public static void dumpTableToFileStream(Statement st, String table_name, String cols,
+                                             String orderby, String outfile,
+                                             boolean withcol) throws IOException, SQLException {
+        if (orderby == null) {
+            orderby = cols;
         }
+        PrintStream fps = new PrintStream(new FileOutputStream(new File(outfile)));
+        String sql = String.format("select %s from %s order by %s",
+                                   cols, table_name, orderby);
+        Connection conn = st.getConnection();
+        PreparedStatement ps = conn.prepareStatement(sql,
+                                                     ResultSet.TYPE_FORWARD_ONLY,
+                                                     ResultSet.CONCUR_READ_ONLY);
+        ps.setFetchSize(Integer.MIN_VALUE);
+        ResultSet rs = ps.executeQuery();
+        SqlResultDumper.DumpResultToStream(rs, fps, withcol);
+        rs.close();
+        ps.close();
+        fps.close();
+    }
+
+    public static ResultSet getResultSet(Statement st, String table_name, String cols,
+                                         String orderby, long limit, long offset) throws SQLException {
+        if (orderby == null) {
+            orderby = cols;
+        }
+        String sql = String.format("select %s from %s order by %s limit %d offset %d",
+                                   cols, table_name, orderby, limit, offset);
+        ResultSet rs = st.executeQuery(sql);
+        return rs;
+    }
+
+    public static ResultSet getResultSet(Statement st, String table_name, String cols,
+                                         String orderby) throws SQLException {
+        if (orderby == null) {
+            orderby = cols;
+        }
+        String sql = String.format("select %s from %s order by %s",
+                                   cols, table_name, orderby);
+        st.setFetchSize(20000);
+        ResultSet rs = st.executeQuery(sql);
+        return rs;
+    }
+
+    public static ResultSet getResultSetStream(Statement st, String table_name, String cols,
+                                               String orderby) throws SQLException {
+        if (orderby == null) {
+            orderby = cols;
+        }
+        String sql = String.format("select %s from %s order by %s",
+                                   cols, table_name, orderby);
+        Connection conn = st.getConnection();
+        PreparedStatement ps = conn.prepareStatement(sql, ResultSet.TYPE_FORWARD_ONLY,
+                                                     ResultSet.CONCUR_READ_ONLY);
+        ps.setFetchSize(Integer.MIN_VALUE);
+        ResultSet rs = ps.executeQuery();
+        return rs;
+    }
+
+
+    public static Map<String, String> getDefaultCollation(Statement st) throws SQLException {
+        String sql = "show charset";
+        ResultSet rs = st.executeQuery(sql);
+        Map<String, String> resmap = new HashMap<>();
+        while (rs.next()) {
+            String name1 = rs.getString(1);
+            String name2 = rs.getString(3);
+            resmap.put(name1, name2);
+        }
+        rs.close();
+        return resmap;
+    }
+
+    public static Map<String, String> getColumnCollation(Statement st,
+                                                         String dbname, String table_name) throws SQLException {
+        String sql = String.format("select COLUMN_NAME, CHARACTER_SET_NAME, COLLATION_NAME, "
+                + "COLUMN_TYPE from information_schema.columns where table_name='%s' and table_schema='%s'",
+                table_name, dbname);
+        Map<String, String> resmap = new HashMap<>();
+        ResultSet rs = st.executeQuery(sql);
+        while (rs.next()) {
+            String name1 = rs.getString(1);
+            String name2 = rs.getString(3);
+            if (rs.wasNull()) {
+                continue;
+            }
+            resmap.put(name1, name2);
+        }
+        rs.close();
+        return resmap;
+    }
 }

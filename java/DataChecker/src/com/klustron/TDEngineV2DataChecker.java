@@ -368,14 +368,8 @@ public class TDEngineV2DataChecker {
                                                                   td_conn_param.getUser(),
                                                                   td_conn_param.getPassword(),
                                                                   td_conn_param.getDb());
-        Connection conn2 = MysqlHelper.getMySQLConnection(
-                                                          kl_conn_param.getHost(),
-                                                          kl_conn_param.getPort(),
-                                                          kl_conn_param.getUser(),
-                                                          kl_conn_param.getPassword(),
-                                                          kl_conn_param.getDb());
         Statement st1 = conn1.createStatement();
-        Statement st2 = conn2.createStatement();
+
         List<String> reglist = new ArrayList<>();
         Map<String, List<String>> stablemap = new HashMap<>();
         TDEngineHelperV2.getTables(st1, reglist, stablemap);
@@ -394,6 +388,13 @@ public class TDEngineV2DataChecker {
             if (!pattern.matcher(tb).matches()) {
                 continue;
             }
+            Connection conn2 = MysqlHelper.getMySQLConnection(
+                                                              kl_conn_param.getHost(),
+                                                              kl_conn_param.getPort(),
+                                                              kl_conn_param.getUser(),
+                                                              kl_conn_param.getPassword(),
+                                                              kl_conn_param.getDb());
+            Statement st2 = conn2.createStatement();
             long t1 = System.currentTimeMillis();
             System.out.printf("checking table %s ...\n", tb);
             List<String> cols = TDEngineHelperV2.getColumnNamesList(st1, tb);
@@ -403,6 +404,8 @@ public class TDEngineV2DataChecker {
             int cnt2 = DatabaseUtil.getRecordCountUsingSQL(st2, sql);
             System.out.printf("[%s] records in source:%d, records in target:%d\n", tb, cnt1, cnt2);
             if (cnt1 < 0 || cnt2 < 0) {
+                DatabaseUtil.closeStatement(st2);
+                DatabaseUtil.closeConnection(conn2);
                 continue;
             }
             boolean res = true;
@@ -415,6 +418,8 @@ public class TDEngineV2DataChecker {
                 System.out.printf("[%s] records are same!\n", tb);
             }
             long t2 = System.currentTimeMillis();
+            DatabaseUtil.closeStatement(st2);
+            DatabaseUtil.closeConnection(conn2);
             System.out.printf("[%s] taking %d milliseconds\n", tb, (t2-t1));
             if (!res && param.getCheckParam().isCheckDebug()) {
                 break;
@@ -422,10 +427,9 @@ public class TDEngineV2DataChecker {
         }
         long tt2 = System.currentTimeMillis();
         System.out.printf("total time: %d seconds\n", (tt2-tt1)/1000);
-        st1.close();
-        st2.close();
-        conn1.close();
-        conn2.close();
+        DatabaseUtil.closeStatement(st1);
+        DatabaseUtil.closeConnection(conn1);
+
         return ret;
     }
 
