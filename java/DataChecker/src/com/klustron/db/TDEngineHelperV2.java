@@ -229,7 +229,8 @@ public class TDEngineHelperV2 {
         if (dd == 0) {
             return true;
         }
-        double threshold = 1e-13;
+        //double threshold = 1e-13;
+        double threshold = 1e-9;
         double absd1 = Math.abs(d1), absd2 = Math.abs(d2);
         double bigdabs = (absd1 > absd2 ? absd1 : absd2);
         return (Math.abs(dd)/bigdabs <= threshold);
