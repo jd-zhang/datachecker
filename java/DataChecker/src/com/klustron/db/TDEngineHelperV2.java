@@ -224,6 +224,28 @@ public class TDEngineHelperV2 {
         return String.join(" and ", conds);
     }
 
+    public static boolean checkDouble(double d1, double d2) {
+        double dd = d1 - d2;
+        if (dd == 0) {
+            return true;
+        }
+        double threshold = 1e-13;
+        double absd1 = Math.abs(d1), absd2 = Math.abs(d2);
+        double bigdabs = (absd1 > absd2 ? absd1 : absd2);
+        return (Math.abs(dd)/bigdabs <= threshold);
+    }
+
+    public static boolean checkFloat(float f1, float f2) {
+        float df = f1 - f2;
+        if (df == 0) {
+            return true;
+        }
+        float threshold = 1e-6f;
+        float absf1 = Math.abs(f1), absf2 = Math.abs(f2);
+        float bigfabs = (absf1 > absf2 ? absf1 : absf2);
+        return (Math.abs(df)/bigfabs <= threshold);
+    }
+
     public static boolean checkRecord_TDEngine_Klustron(ResultSet rs1, ResultSet rs2,
                                                         int[] types, String[] colnames,
                                                         DecimalFormat df,
@@ -250,7 +272,7 @@ public class TDEngineHelperV2 {
                 case Types.FLOAT:
                     float fv1 = rs1.getFloat(i);
                     float fv2 = rs2.getFloat(i);
-                    if (fv1 != fv1) {
+                    if (!checkFloat(fv1, fv2)) {
                         if (debug) {
                             System.out.printf("diff colum name:%s, %s <-> %s\n",
                                               colnames[i-1], Float.toString(fv1),
@@ -260,9 +282,9 @@ public class TDEngineHelperV2 {
                     }
                     break;
                 case Types.DOUBLE:
-                    double dv1 = DatabaseUtil.reducePrecision(rs1.getDouble(i), df);
-                    double dv2 = DatabaseUtil.reducePrecision(rs2.getDouble(i), df);
-                    if (dv1 != dv2) {
+                    double dv1 = rs1.getDouble(i);
+                    double dv2 = rs2.getDouble(i);
+                    if (!checkDouble(dv1,dv2)) {
                         if (debug) {
                             System.out.printf("diff colum name:%s, %s <-> %s\n",
                                               colnames[i-1], Double.toString(dv1),
