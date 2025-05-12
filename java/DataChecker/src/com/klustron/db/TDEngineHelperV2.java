@@ -1,5 +1,6 @@
 package com.klustron.db;
 
+import java.math.RoundingMode;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
@@ -343,6 +344,7 @@ public class TDEngineHelperV2 {
         Timestamp prevts2 = null;
         String fmt = String.format("0.%sE0", "#".repeat(param.getDoublePrecision() - 1));
         DecimalFormat df = new DecimalFormat(fmt);
+        df.setRoundingMode(RoundingMode.DOWN);
         if (false && param.isCheckDebug()) {
             System.out.printf("[%s] start checking sub table\n", subtb);
         }
@@ -494,6 +496,7 @@ public class TDEngineHelperV2 {
         int diffcnt = 0, threshold = param.getTableMax();
         String fmt = String.format("0.%sE0", "#".repeat(param.getDoublePrecision() - 1));
         DecimalFormat df = new DecimalFormat(fmt);
+        df.setRoundingMode(RoundingMode.DOWN);
         while (diffcnt < threshold && has1 && has2) {
             Timestamp ts2 = rs2.getTimestamp(1);
             if (prev2 != null && ts2.equals(prev2)) {
