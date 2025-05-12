@@ -163,7 +163,15 @@ public class TDEngineV2DataChecker {
                         //retres.setInfo(res.getInfo());
                         //break;
                     }
+                    if (useStream) {
+                        DatabaseUtil.closeStatement(rs1.getStatement());
+                    }
+                    DatabaseUtil.closeResultSet(rs1);
                     rs1 = null;
+                    if (useStream) {
+                        DatabaseUtil.closeStatement(rs2.getStatement());
+                    }
+                    DatabaseUtil.closeResultSet(rs2);
                     rs2 = null;
                 }
             } catch (SQLException ex) {
@@ -288,7 +296,8 @@ public class TDEngineV2DataChecker {
             System.out.printf("sql1:%s\n", sql1);
             System.out.printf("sql2:%s\n", sql2);
         }
-        ResultSet rs1 = DatabaseUtil.getResultSetStream(st1, sql1);
+        // TDEngine v2 does not support stream.
+        ResultSet rs1 = DatabaseUtil.getResultSet(st1, sql1);
         ResultSet rs2 = DatabaseUtil.getResultSetStream(st2, sql2);
         CheckResult res = TDEngineHelperV2.check_TDEngine_Klustron(rs1,
                               table_name, name1, rs2, table_name, name2, chkparam);
@@ -297,12 +306,12 @@ public class TDEngineV2DataChecker {
             System.out.println(res.getInfo());
         }
         if (rs1 != null) {
-            DatabaseUtil.closeStatement(rs1.getStatement());
             DatabaseUtil.closeResultSet(rs1);
         }
         if (rs2 != null) {
-            DatabaseUtil.closeStatement(rs2.getStatement());
+            Statement rst2 = rs2.getStatement();
             DatabaseUtil.closeResultSet(rs2);
+            DatabaseUtil.closeStatement(rst2);
         }
         return ret;
     }
@@ -314,42 +323,7 @@ public class TDEngineV2DataChecker {
         String name1, String name2,
         Map<String, List<String>> stablemap, TDEngineV2ParserParam param)
             throws SQLException, IOException, InterruptedException {
-        List<String> subtbs = stablemap.get(stable_name);
-        TDEngineV2CheckParam chkparam = param.getCheckParam();
-        String[] tagcols = TDEngineHelperV2.getTagColumnNamesArray(st1, stable_name);
-        List<String> cols = TDEngineHelperV2.getColumnNamesList(st1, stable_name);
-        for (String subtb: subtbs) {
-            if (chkparam.isCheckDebug()) {
-                System.out.printf("checking table %s\n", subtb);
-            }
-            String sql = String.format("select %s from %s", String.join(",", tagcols), subtb);
-            if (chkparam.isSqlDebug()) {
-                System.out.printf("sql:%s\n", sql);
-            }
-            ResultSet tmprs = DatabaseUtil.getResultSet(st1, sql);
-            String cond = TDEngineHelperV2.generateWhere(tmprs, tagcols);
-            List<String> subcols = TDEngineHelperV2.getColumnNamesList(st1, subtb);
-            String sql1 = null, sql2 = null;
-            String timewhere = getTimeWhere(cols, chkparam.getStartTime(), chkparam.getEndTime());
-            if (timewhere == null) {
-                sql1 = String.format("select * from %s", subtb);
-                sql2 = String.format("select %s from %s where %s order by %s",
-                                        String.join(",", subcols), stable_name, cond, subcols.get(0));
-            } else {
-                sql1 = String.format("select * from %s where %s", subtb, timewhere);
-                sql2 = String.format("select %s from %s where %s and %s order by %s",
-                                        String.join(",", subcols), stable_name, timewhere, cond, subcols.get(0));
-            }
-            if (chkparam.isSqlDebug()) {
-                System.out.printf("sql1:%s\n", sql1);
-                System.out.printf("sql2:%s\n", sql2);
-            }
-            ResultSet rs1 = st1.executeQuery(sql1);
-            ResultSet rs2 = st2.executeQuery(sql2);
-            TDEngineHelperV2.compare_TDEngine_Klustron(rs1,
-                          subtb, name1, rs2, stable_name, name2, chkparam);
-            // chkparam.addToTotalMax(cnt);
-        }
+        return;
     }
 
     public static void compare_RegTableStream_TDEngine_Klustron(Statement st1,
@@ -357,35 +331,7 @@ public class TDEngineV2DataChecker {
             String name1, String name2,
             TDEngineV2ParserParam param)
             throws SQLException, IOException, InterruptedException {
-        List<String> cols = TDEngineHelperV2.getColumnNamesList(st1,
-                                                                table_name);
-        TDEngineV2CheckParam chkparam = param.getCheckParam();
-        String timewhere = getTimeWhere(cols, chkparam.getStartTime(), chkparam.getEndTime());
-        String sql1 = null, sql2 = null;
-        if (timewhere == null) {
-            sql1 = String.format("select * from %s", table_name);
-            sql2 = String.format("select %s from %s order by %s",
-                                    String.join(",", cols), table_name,
-                                    cols.get(0));
-        } else {
-            sql1 = String.format("select * from %s where %s", table_name, timewhere);
-            sql2 = String.format("select %s from %s where %s order by %s",
-                                    String.join(",", cols), table_name, timewhere,
-                                    cols.get(0));
-        }
-        ResultSet rs1 = DatabaseUtil.getResultSetStream(st1, sql1);
-        ResultSet rs2 = DatabaseUtil.getResultSetStream(st2, sql2);
-        TDEngineHelperV2.compare_TDEngine_Klustron(rs1,
-                              table_name, name1, rs2, table_name, name2, chkparam);
-        if (rs1 != null) {
-            DatabaseUtil.closeStatement(rs1.getStatement());
-            DatabaseUtil.closeResultSet(rs1);
-        }
-        if (rs2 != null) {
-            DatabaseUtil.closeStatement(rs2.getStatement());
-            DatabaseUtil.closeResultSet(rs2);
-        }
-        //chkparam.addToTotalMax(cnt);
+        return;
     }
 
     private static String getCountSQL(String tbname, String stt, String ett, List<String> cols) {
@@ -486,78 +432,7 @@ public class TDEngineV2DataChecker {
     // Using stream is much faster than without using stream.
    public static boolean compareTablesNoCDC_Wrapper(Namespace argmap,
                                                     String src, String dest) throws Exception {
-       TDEngineV2ParserParam param = TDEngineV2ParserParam.fromNamespace(argmap);
-       ConnectParam td_conn_param = null, kl_conn_param = null;
-       String name1 = null, name2 = null;
-       if (src.equalsIgnoreCase("tdengine")) {
-           td_conn_param = param.getSrcParam();
-           kl_conn_param = param.getDestParam();
-           name1 = "src";
-           name2 = "dest";
-       } else {
-           td_conn_param = param.getDestParam();
-           kl_conn_param = param.getSrcParam();
-           name1 = "dest";
-           name2 = "src";
-       }
-       Connection conn1 = TDEngineHelperV2.getTDEngineConnection(
-                                                                 td_conn_param.getHost(),
-                                                                 td_conn_param.getPort(),
-                                                                 td_conn_param.getUser(),
-                                                                 td_conn_param.getPassword(),
-                                                                 td_conn_param.getDb());
-       Connection conn2 = MysqlHelper.getMySQLConnection(
-                                                         kl_conn_param.getHost(),
-                                                         kl_conn_param.getPort(),
-                                                         kl_conn_param.getUser(),
-                                                         kl_conn_param.getPassword(),
-                                                         kl_conn_param.getDb());
-       Statement st1 = conn1.createStatement();
-       Statement st2 = conn2.createStatement();
-       List<String> reglist = new ArrayList<>();
-       Map<String, List<String>> stablemap = new HashMap<>();
-       TDEngineHelperV2.getTables(st1, reglist, stablemap);
-       reglist.addAll(stablemap.keySet());
-       boolean ret = true;
-       String regex = param.getCheckParam().getTableFilter();
-       Pattern pattern = Pattern.compile(regex, Pattern.UNICODE_CASE | Pattern.CASE_INSENSITIVE);
-       long tt1 = System.currentTimeMillis();
-       for (String tb : reglist) {
-           if (tb.equalsIgnoreCase(param.getCdcParam().getCdcTable())) {
-               continue;
-           }
-           if (!pattern.matcher(tb).matches()) {
-               continue;
-           }
-           List<String> cols = TDEngineHelperV2.getColumnNamesList(st1, tb);
-           String sql = getCountSQL(tb, param.getCheckParam().getStartTime(),
-                                    param.getCheckParam().getEndTime(), cols);
-           long t1 = System.currentTimeMillis();
-           System.out.printf("checking stable %s ...\n", tb);
-           int cnt1 = DatabaseUtil.getRecordCountUsingSQL(st1, sql);
-           int cnt2 = DatabaseUtil.getRecordCountUsingSQL(st2, sql);
-           System.out.printf("[%s] records in source:%d, records in target:%d\n", tb, cnt1, cnt2);
-           if (cnt1 < 0 || cnt2 < 0) {
-               continue;
-           }
-           if (stablemap.containsKey(tb)) {
-               compare_STableStream_TDEngine_Klustron(st1, st2, tb, name1, name2, stablemap, param);
-           } else {
-               compare_RegTableStream_TDEngine_Klustron(st1, st2, tb, name1, name2, param);
-           }
-           long t2 = System.currentTimeMillis();
-           System.out.printf("[%s] taking %d milliseconds\n", tb, (t2-t1));
-           if (param.getCheckParam().shouldStop()) {
-               break;
-           }
-       }
-       long tt2 = System.currentTimeMillis();
-       System.out.printf("total time: %d seconds\n", (tt2-tt1)/1000);
-       st1.close();
-       st2.close();
-       conn1.close();
-       conn2.close();
-       return ret;
+       return false;
    }
 
     public static Namespace parseArgs(String prog, String[] args) throws ArgumentParserException {
