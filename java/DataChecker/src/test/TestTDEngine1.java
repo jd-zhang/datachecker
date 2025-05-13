@@ -17,6 +17,7 @@ import com.klustron.TDEngineV2CheckParam;
 import com.klustron.db.DatabaseUtil;
 import com.klustron.db.MysqlHelper;
 import com.klustron.db.TDEngineHelperV2;
+import com.klustron.db.TDEngineHelperV2.LimitArg;
 import com.taosdata.jdbc.TSDBDriver;
 
 public class TestTDEngine1 {
@@ -148,7 +149,7 @@ public class TestTDEngine1 {
         int limit = 100;
         TDEngineV2CheckParam param = new TDEngineV2CheckParam();
         int diff = TDEngineHelperV2.compare_TDEngine_Klustron(rs1,
-                  tbname, "src", rs2, tbname, "dest", param);
+                  tbname, "src", rs2, tbname, "dest", param, new LimitArg(1), new LimitArg(limit));
         if (diff == 0) {
             System.out.printf("Records are same\n");
         } else if (diff >= limit) {
@@ -195,7 +196,7 @@ public class TestTDEngine1 {
         long t1 = System.currentTimeMillis();
         // This test should be changed.
         com.klustron.db.CheckResult res = TDEngineHelperV2.check_TDEngine_Klustron(rs1,
-                                              null, "src", rs2, null, "dest", null);
+                                              null, "src", rs2, null, "dest", null, new LimitArg(1));
         System.out.println(res.getInfo());
         long t2 = System.currentTimeMillis();
         System.out.printf("time: %d milliseconds\n", (t2-t1));
