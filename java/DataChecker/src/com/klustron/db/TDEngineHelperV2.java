@@ -27,6 +27,44 @@ public class TDEngineHelperV2 {
         }
     }
 
+    public static class LimitArg {
+        int limit;
+        int current;
+
+        public LimitArg(int l, int c) {
+            this.limit = l;
+            this.current = c;
+        }
+
+        public LimitArg(int l) {
+            this(l, 0);
+        }
+
+        public int getLimit() {
+            return limit;
+        }
+
+        public void setLimit(int l) {
+            this.limit = l;
+        }
+
+        public int getCurrent() {
+            return current;
+        }
+
+        public void setCurrent(int c) {
+            this.current = c;
+        }
+
+        public void incrCurrent() {
+            this.current++;
+        }
+
+        public boolean isEnough() {
+            return this.current >= this.limit;
+        }
+    }
+
     public static Connection getTDEngineConnection(String host,
                                                 int port,
                                                 String user,
@@ -236,14 +274,14 @@ public class TDEngineHelperV2 {
         return (Math.abs(dd)/bigdabs <= threshold);
     }
 
-    public static boolean checkFloat(float f1, float f2) {
-        float df = f1 - f2;
+    public static boolean checkFloat(float f1, float f2, int dp) {
+        double df = f1 - f2;
         if (df == 0) {
             return true;
         }
-        float threshold = 1e-6f;
-        float absf1 = Math.abs(f1), absf2 = Math.abs(f2);
-        float bigfabs = (absf1 > absf2 ? absf1 : absf2);
+        double threshold = Math.pow(10, -dp);
+        double absf1 = Math.abs(f1), absf2 = Math.abs(f2);
+        double bigfabs = (absf1 > absf2 ? absf1 : absf2);
         return (Math.abs(df)/bigfabs <= threshold);
     }
 
@@ -273,7 +311,7 @@ public class TDEngineHelperV2 {
                 case Types.FLOAT:
                     float fv1 = rs1.getFloat(i);
                     float fv2 = rs2.getFloat(i);
-                    if (!checkFloat(fv1, fv2)) {
+                    if (!checkFloat(fv1, fv2, double_precision)) {
                         if (debug) {
                             System.out.printf("diff colum name:%s, %s <-> %s\n",
                                               colnames[i-1], Float.toString(fv1),
@@ -354,18 +392,16 @@ public class TDEngineHelperV2 {
     // bparam is not used currently.
     public static CheckResult check_TDEngine_Klustron(ResultSet rs1, String subtb, String name1,
                                                       ResultSet rs2, String tbname, String name2,
-                                                      TDEngineV2CheckParam param
-                                                      ) throws SQLException {
+                                                      TDEngineV2CheckParam param,
+                                                      LimitArg dupArg) throws SQLException {
         int[] coltypes = DatabaseUtil.getColumnTypeArray(rs1);
         String[] colnames1 = DatabaseUtil.getColumnNameArray(rs1);
         String[] colnames2 = DatabaseUtil.getColumnNameArray(rs2);
         String info = "Records are same";
         boolean same = true;
         boolean has1 = rs1.next(), has2 = rs2.next();
-        int threshold = param.getTableMax();
-        int dupcnt = 0;
         Timestamp prevts2 = null;
-        String fmt = String.format("0.%sE0", "#".repeat(param.getDoublePrecision() - 1));
+        // String fmt = String.format("0.%sE0", "#".repeat(param.getDoublePrecision() - 1));
         //DecimalFormat df = new DecimalFormat(fmt);
         //df.setRoundingMode(RoundingMode.HALF_UP);
         if (false && param.isCheckDebug()) {
@@ -374,12 +410,12 @@ public class TDEngineHelperV2 {
         while (has1 && has2) {
             Timestamp ts2 = rs2.getTimestamp(1);
             if (prevts2 != null && SqlResultComparator.checkTimestamp(ts2, prevts2)) {
-                String recstr = SqlResultHelper.getRecordAsString(rs2, colnames2, false);
-                if (dupcnt < threshold) {
+                if (!dupArg.isEnough()) {
+                    String recstr = SqlResultHelper.getRecordAsString(rs2, colnames2, false);
                     System.out.printf("[%s] The record is duplicate in %s: %s\n",
                                   subtb, name2, recstr);
                 }
-                dupcnt++;
+                dupArg.incrCurrent();
                 has2 = rs2.next();
                 continue;
             }
@@ -405,12 +441,12 @@ public class TDEngineHelperV2 {
         while (has2 && !has1) {
             Timestamp ts2 = rs2.getTimestamp(1);
             if (prevts2 != null && SqlResultComparator.checkTimestamp(ts2, prevts2)) {
-                String recstr = SqlResultHelper.getRecordAsString(rs2, colnames2, false);
-                if (dupcnt < threshold) {
+                if (!dupArg.isEnough()) {
+                    String recstr = SqlResultHelper.getRecordAsString(rs2, colnames2, false);
                     System.out.printf("[%s] The record is duplicate in %s: %s\n",
                                   subtb, name2, recstr);
                 }
-                dupcnt++;
+                dupArg.incrCurrent();
                 has2 = rs2.next();
                 continue;
             }
@@ -420,7 +456,6 @@ public class TDEngineHelperV2 {
             same = false;
             break;
         }
-        param.addToTotalMax(dupcnt);
         if (false && param.isCheckDebug()) {
             System.out.printf("[%s] end checking sub table\n", subtb);
         }
@@ -510,19 +545,25 @@ public class TDEngineHelperV2 {
     // bparam is not used currently.
     public static int compare_TDEngine_Klustron(ResultSet rs1, String tbname1, String name1,
                                                 ResultSet rs2, String tbname2, String name2,
-                                                TDEngineV2CheckParam param) throws SQLException {
+                                                TDEngineV2CheckParam param,
+                                                LimitArg dupArg, LimitArg diffArg) throws SQLException {
         int[] coltypes = DatabaseUtil.getColumnTypeArray(rs1);
         String[] colnames1 = DatabaseUtil.getColumnNameArray(rs1);
         String[] colnames2 = DatabaseUtil.getColumnNameArray(rs2);
         boolean has1 = rs1.next(), has2 = rs2.next();
         Timestamp prev2 = null;
-        int diffcnt = 0, threshold = param.getTableMax();
         String fmt = String.format("0.%sE0", "#".repeat(param.getDoublePrecision() - 1));
         DecimalFormat df = new DecimalFormat(fmt);
         df.setRoundingMode(RoundingMode.HALF_UP);
-        while (diffcnt < threshold && has1 && has2) {
+        while (!diffArg.isEnough() && has1 && has2) {
             Timestamp ts2 = rs2.getTimestamp(1);
             if (prev2 != null && ts2.equals(prev2)) {
+                if (!dupArg.isEnough()) {
+                    String recstr = SqlResultHelper.getRecordAsString(rs2, colnames2, false);
+                    System.out.printf("[%s] The record is duplicate in %s: %s\n",
+                                  tbname1, name2, recstr);
+                }
+                dupArg.incrCurrent();
                 has2 = rs2.next();
                 continue;
             }
@@ -533,28 +574,34 @@ public class TDEngineHelperV2 {
                 System.out.printf("[%s] record exists in %s, but not in %s:%s\n",
                                   tbname1, name1, name2, recstr);
                 has1 = rs1.next();
-                diffcnt++;
+                diffArg.incrCurrent();
             } else if (cmp > 0) {
                 String recstr = SqlResultHelper.getRecordAsString(rs2, colnames2, false);
                 System.out.printf("[%s] record exists in %s, but not in %s:%s\n",
                                   tbname1, name2, name1, recstr);
                 has1 = rs2.next();
-                diffcnt++;
+                diffArg.incrCurrent();
             } else {
                 has1 = rs1.next();
                 has2 = rs2.next();
             }
         }
-        while (diffcnt < threshold && has1) {
+        while (!diffArg.isEnough() && has1) {
             String recstr = SqlResultHelper.getRecordAsString(rs1, colnames1, false);
             System.out.printf("[%s] record exists in %s, but not in %s:%s\n",
                               tbname1, name1, name2, recstr);
             has1 = rs1.next();
-            diffcnt++;
+            diffArg.incrCurrent();
         }
-        while (diffcnt < threshold && has2) {
+        while (!diffArg.isEnough() && has2) {
             Timestamp ts2 = rs2.getTimestamp(1);
             if (prev2 != null && ts2.equals(prev2)) {
+                if (!dupArg.isEnough()) {
+                    String recstr = SqlResultHelper.getRecordAsString(rs2, colnames2, false);
+                    System.out.printf("[%s] The record is duplicate in %s: %s\n",
+                                  tbname1, name2, recstr);
+                }
+                dupArg.incrCurrent();
                 has2 = rs2.next();
                 continue;
             }
@@ -563,10 +610,10 @@ public class TDEngineHelperV2 {
             System.out.printf("[%s] record exists in %s, but not in %s:%s\n",
                               tbname1, name2, name1, recstr);
             has1 = rs2.next();
-            diffcnt++;
+            diffArg.incrCurrent();
         }
-        param.addToTotalMax(diffcnt);
-        return diffcnt;
+        param.addToTotalMax(diffArg.getCurrent());
+        return diffArg.getCurrent();
     }
 
 }

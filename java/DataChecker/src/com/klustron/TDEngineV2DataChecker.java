@@ -16,6 +16,7 @@ import com.klustron.db.CheckResult;
 import com.klustron.db.DatabaseUtil;
 import com.klustron.db.MysqlHelper;
 import com.klustron.db.TDEngineHelperV2;
+import com.klustron.db.TDEngineHelperV2.LimitArg;
 import com.klustron.db.ThreadUtil;
 
 import net.sourceforge.argparse4j.ArgumentParsers;
@@ -71,6 +72,7 @@ public class TDEngineV2DataChecker {
         // For String[], it is [subtb, sql1, table_name, sql2]
         private SubTableCheckThreadArg arg;
         private TDEngineV2ParserParam param = null;
+        LimitArg dupArg = null;
         private CheckResult retres = null;
         private boolean useStream = false;
         private String name1 = null;
@@ -82,6 +84,7 @@ public class TDEngineV2DataChecker {
 
         public SubTableCheckThread_TDEngineKlustron(
                 TDEngineV2ParserParam param,
+                LimitArg darg,
                 SubTableCheckThreadArg thrarg,
                 CheckResult retres,
                 String n1,
@@ -91,6 +94,7 @@ public class TDEngineV2DataChecker {
             super();
             this.arg = thrarg;
             this.param = param;
+            this.dupArg = darg;
             this.retres = retres;
             this.name1 = n1;
             this.name2 = n2;
@@ -153,7 +157,8 @@ public class TDEngineV2DataChecker {
                                                                                rs2,
                                                                                tbname,
                                                                                name2,
-                                                                               chkparam);
+                                                                               chkparam,
+                                                                               this.dupArg);
                     if (!res.isSame()) {
                         System.out.println(res.getInfo());
                         retres.setSame(res.isSame());
@@ -206,16 +211,17 @@ public class TDEngineV2DataChecker {
         SubTableCheckThreadArg streamarg = new SubTableCheckThreadArg(streamq);
         Thread[] thrs = new Thread[threads];
         CheckResult[] chkresarr = new CheckResult[threads];
+        LimitArg dupArg = new LimitArg(param.getCheckParam().getTableDupMax());
         for (int i = 0; i < threads; i++) {
             CheckResult res = new CheckResult();
             thrs[i] = new SubTableCheckThread_TDEngineKlustron(
-                              param, subarg, res, name1, name2, false);
+                              param, dupArg, subarg, res, name1, name2, false);
             chkresarr[i] = res;
             thrs[i].start();
         }
         CheckResult streamres = new CheckResult();
         Thread streamthr = new SubTableCheckThread_TDEngineKlustron(
-                                   param, streamarg, streamres, name1, name2, true);
+                                   param, dupArg, streamarg, streamres, name1, name2, true);
         streamthr.start();
         // Set this currently, because TDEngine V2 does not support stream.
         int streamlimit = Integer.MAX_VALUE;
@@ -299,8 +305,9 @@ public class TDEngineV2DataChecker {
         // TDEngine v2 does not support stream.
         ResultSet rs1 = DatabaseUtil.getResultSet(st1, sql1);
         ResultSet rs2 = DatabaseUtil.getResultSetStream(st2, sql2);
+        LimitArg dupArg = new LimitArg(chkparam.getTableDupMax());
         CheckResult res = TDEngineHelperV2.check_TDEngine_Klustron(rs1,
-                              table_name, name1, rs2, table_name, name2, chkparam);
+                              table_name, name1, rs2, table_name, name2, chkparam, dupArg);
         if (!res.isSame()) {
             ret = false;
             System.out.println(res.getInfo());
