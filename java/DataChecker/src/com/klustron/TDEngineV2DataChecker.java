@@ -75,12 +75,10 @@ public class TDEngineV2DataChecker {
         LimitArg dupArg = null;
         private CheckResult retres = null;
         private boolean useStream = false;
-        private String name1 = null;
-        private String name2 = null;
-        private Connection conn1 = null;
-        private Connection conn2 = null;
-        private Statement st1 = null;
-        private Statement st2 = null;
+        private String name1 = null, name2 = null;
+        private ConnectParam connparam1 = null, connparam2 = null;
+        private Connection conn1 = null, conn2 = null;
+        private Statement st1 = null, st2 = null;
 
         public SubTableCheckThread_TDEngineKlustron(
                 TDEngineV2ParserParam param,
@@ -89,6 +87,8 @@ public class TDEngineV2DataChecker {
                 CheckResult retres,
                 String n1,
                 String n2,
+                ConnectParam cparam1,
+                ConnectParam cparam2,
                 boolean usestream
                 ) {
             super();
@@ -98,16 +98,16 @@ public class TDEngineV2DataChecker {
             this.retres = retres;
             this.name1 = n1;
             this.name2 = n2;
+            this.connparam1 = cparam1;
+            this.connparam2 = cparam2;
             this.useStream = usestream;
-            ConnectParam srcparam = param.getSrcParam();
-            ConnectParam destparam = param.getDestParam();
-            conn1 = TDEngineHelperV2.getTDEngineConnection(srcparam.getHost(), srcparam.getPort(),
-                                                   srcparam.getUser(), srcparam.getPassword(),
-                                                   srcparam.getDb());
+            conn1 = TDEngineHelperV2.getTDEngineConnection(connparam1.getHost(), connparam1.getPort(),
+                                                           connparam1.getUser(), connparam1.getPassword(),
+                                                           connparam1.getDb());
 
-            conn2 = MysqlHelper.getMySQLConnection(destparam.getHost(), destparam.getPort(),
-                                                   destparam.getUser(), destparam.getPassword(),
-                                                   destparam.getDb());
+            conn2 = MysqlHelper.getMySQLConnection(connparam2.getHost(), connparam2.getPort(),
+                                                   connparam2.getUser(), connparam2.getPassword(),
+                                                   connparam2.getDb());
             try {
                 st1 = conn1.createStatement();
                 st2 = conn2.createStatement();
@@ -195,6 +195,7 @@ public class TDEngineV2DataChecker {
     // This use stream to read records, it is much faster.
     // it takes 225 seconds to compare 64 million records.
     public static boolean check_STableStream_TDEngine_Klustron(
+        ConnectParam cparam1, ConnectParam cparam2,
         Statement st1, Statement st2, String stable_name,
         String name1, String name2,
         Map<String, List<String>> stablemap, TDEngineV2ParserParam param)
@@ -215,13 +216,13 @@ public class TDEngineV2DataChecker {
         for (int i = 0; i < threads; i++) {
             CheckResult res = new CheckResult();
             thrs[i] = new SubTableCheckThread_TDEngineKlustron(
-                              param, dupArg, subarg, res, name1, name2, false);
+                              param, dupArg, subarg, res, name1, name2, cparam1, cparam2, false);
             chkresarr[i] = res;
             thrs[i].start();
         }
         CheckResult streamres = new CheckResult();
         Thread streamthr = new SubTableCheckThread_TDEngineKlustron(
-                                   param, dupArg, streamarg, streamres, name1, name2, true);
+                                   param, dupArg, streamarg, streamres, name1, name2, cparam1, cparam2, true);
         streamthr.start();
         // Set this currently, because TDEngine V2 does not support stream.
         int streamlimit = Integer.MAX_VALUE;
@@ -417,7 +418,8 @@ public class TDEngineV2DataChecker {
             }
             boolean res = true;
             if (stablemap.containsKey(tb)) {
-                res = check_STableStream_TDEngine_Klustron(st1, st2, tb, name1, name2, stablemap, param);
+                res = check_STableStream_TDEngine_Klustron(td_conn_param, kl_conn_param,
+                                                           st1, st2, tb, name1, name2, stablemap, param);
             } else {
                 res = check_RegTableStream_TDEngine_Klustron(st1, st2, tb, name1, name2, param);
             }
