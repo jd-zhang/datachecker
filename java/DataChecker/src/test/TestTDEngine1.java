@@ -7,7 +7,6 @@ import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
 import java.sql.Statement;
-import java.text.DecimalFormat;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -347,9 +346,9 @@ public class TestTDEngine1 {
          String[] colnames = DatabaseUtil.getColumnNameArray(rs1);
          rs1.next();
          rs2.next();
-         String fmt = String.format("0.%sE0", "#".repeat(14));
-         DecimalFormat df = new DecimalFormat(fmt);
-         boolean same = TDEngineHelperV2.checkRecord_TDEngine_Klustron(rs1, rs2, coltypes, colnames, df, true);
+         //String fmt = String.format("0.%sE0", "#".repeat(14));
+         //DecimalFormat df = new DecimalFormat(fmt);
+         boolean same = TDEngineHelperV2.checkRecord_TDEngine_Klustron(rs1, rs2, coltypes, colnames, 10, true);
 
          rs1.close();
          rs2.close();

@@ -224,13 +224,13 @@ public class TDEngineHelperV2 {
         return String.join(" and ", conds);
     }
 
-    public static boolean checkDouble(double d1, double d2) {
+    public static boolean checkDouble(double d1, double d2, int dp) {
         double dd = d1 - d2;
         if (dd == 0) {
             return true;
         }
         //double threshold = 1e-13;
-        double threshold = 1e-9;
+        double threshold = Math.pow(10, -dp);
         double absd1 = Math.abs(d1), absd2 = Math.abs(d2);
         double bigdabs = (absd1 > absd2 ? absd1 : absd2);
         return (Math.abs(dd)/bigdabs <= threshold);
@@ -249,7 +249,7 @@ public class TDEngineHelperV2 {
 
     public static boolean checkRecord_TDEngine_Klustron(ResultSet rs1, ResultSet rs2,
                                                         int[] types, String[] colnames,
-                                                        DecimalFormat df,
+                                                        int double_precision,
                                                         boolean debug)
                                                                 throws SQLException {
         for (int i = 1; i <= types.length; i++) {
@@ -285,7 +285,7 @@ public class TDEngineHelperV2 {
                 case Types.DOUBLE:
                     double dv1 = rs1.getDouble(i);
                     double dv2 = rs2.getDouble(i);
-                    if (!checkDouble(dv1,dv2)) {
+                    if (!checkDouble(dv1,dv2,double_precision)) {
                         if (debug) {
                             System.out.printf("diff colum name:%s, %s <-> %s\n",
                                               colnames[i-1], Double.toString(dv1),
@@ -366,8 +366,8 @@ public class TDEngineHelperV2 {
         int dupcnt = 0;
         Timestamp prevts2 = null;
         String fmt = String.format("0.%sE0", "#".repeat(param.getDoublePrecision() - 1));
-        DecimalFormat df = new DecimalFormat(fmt);
-        df.setRoundingMode(RoundingMode.HALF_UP);
+        //DecimalFormat df = new DecimalFormat(fmt);
+        //df.setRoundingMode(RoundingMode.HALF_UP);
         if (false && param.isCheckDebug()) {
             System.out.printf("[%s] start checking sub table\n", subtb);
         }
@@ -385,7 +385,7 @@ public class TDEngineHelperV2 {
             }
             prevts2 = ts2;
             same = checkRecord_TDEngine_Klustron(rs1, rs2, coltypes, colnames1,
-                                                 df, true);
+                                                 param.getDoublePrecision(), true);
             if (!same) {
                   String recstr1 = SqlResultHelper.getRecordAsString(rs1, colnames1, false);
                   String recstr2 = SqlResultHelper.getRecordAsString(rs2, colnames2, false);
