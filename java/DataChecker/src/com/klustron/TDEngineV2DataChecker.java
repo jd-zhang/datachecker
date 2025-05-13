@@ -446,6 +446,15 @@ public class TDEngineV2DataChecker {
        return false;
    }
 
+    public static boolean checkTablesNoCDC(Namespace argmap) throws Exception {
+        String src = argmap.getString("src");
+        String dest = argmap.getString("dest");
+        if (src.equalsIgnoreCase(dest)) {
+            throw new ArgumentParserException("src and dest can not be same!", null);
+        }
+        return checkTablesNoCDC_Wrapper(argmap, src, dest);
+    }
+
     public static Namespace parseArgs(String prog, String[] args) throws ArgumentParserException {
         ArgumentParser parser = ArgumentParsers.newFor(prog)
                 .build().description("Specify the arguments.").defaultHelp(true);
@@ -457,15 +466,6 @@ public class TDEngineV2DataChecker {
         TDEngineV2CheckParam.setArgumentParser(parser);
         Namespace res = parser.parseArgs(args);
         return res;
-    }
-
-    public static boolean checkTablesNoCDC(Namespace argmap) throws Exception {
-        String src = argmap.getString("src");
-        String dest = argmap.getString("dest");
-        if (src.equalsIgnoreCase(dest)) {
-            throw new ArgumentParserException("src and dest can not be same!", null);
-        }
-        return checkTablesNoCDC_Wrapper(argmap, src, dest);
     }
 
     public static void main(String[] args)  {
