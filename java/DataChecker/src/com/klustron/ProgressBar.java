@@ -24,6 +24,7 @@ public class ProgressBar implements Runnable {
     }
 
     public void stopProcessBar() {
+        thread.interrupt();
         ThreadUtil.joinThread(thread);
     }
 
