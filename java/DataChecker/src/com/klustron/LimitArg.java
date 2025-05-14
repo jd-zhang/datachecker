@@ -68,4 +68,10 @@ public class LimitArg {
         this.debug = debug;
     }
 
+    @Override
+    public String toString() {
+        return String.format("{limit=%d, current=%d, enough=%b, debug=%b}",
+                             limit, current, enough, debug);
+    }
+
 }
