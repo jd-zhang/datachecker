@@ -17,6 +17,7 @@ import com.klustron.db.DatabaseUtil;
 import com.klustron.db.MysqlHelper;
 import com.klustron.db.TDEngineHelperV2;
 import com.klustron.db.ThreadUtil;
+import com.klustron.db.TimeUtil;
 
 import net.sourceforge.argparse4j.ArgumentParsers;
 import net.sourceforge.argparse4j.inf.ArgumentParser;
@@ -162,7 +163,8 @@ public class TDEngineV2DataChecker {
                                                                                this.dupArg);
                     reccntArg.incrCurrentSync(res.getNum());
                     if (!res.isSame()) {
-                        System.out.println(res.getInfo());
+                        System.out.printf("[%s] %s",
+                                          TimeUtil.getCurrentTimeString(), res.getInfo());
                         retres.setSame(res.isSame());
                         if (chkparam.isCheckDebug()) {
                             arg.shouldStop = true;
@@ -423,13 +425,15 @@ public class TDEngineV2DataChecker {
                                                               kl_conn_param.getDb());
             Statement st2 = conn2.createStatement();
             long t1 = System.currentTimeMillis();
-            System.out.printf("checking table %s ...\n", tb);
+            System.out.printf("[%s] checking table %s ...\n",
+                              TimeUtil.getCurrentTimeString(), tb);
             List<String> cols = TDEngineHelperV2.getColumnNamesList(st1, tb);
             String sql = getCountSQL(tb, param.getCheckParam().getStartTime(),
                                      param.getCheckParam().getEndTime(), cols);
             int cnt1 = DatabaseUtil.getRecordCountUsingSQL(st1, sql);
             int cnt2 = DatabaseUtil.getRecordCountUsingSQL(st2, sql);
-            System.out.printf("[%s] records in source:%d, records in target:%d\n", tb, cnt1, cnt2);
+            System.out.printf("[%s][%s] records in source:%d, records in target:%d\n",
+                              TimeUtil.getCurrentTimeString(), tb, cnt1, cnt2);
             if (cnt1 < 0 || cnt2 < 0) {
                 DatabaseUtil.closeStatement(st2);
                 DatabaseUtil.closeConnection(conn2);
@@ -448,18 +452,21 @@ public class TDEngineV2DataChecker {
                                                              reccntArg);
             }
             if (res) {
-                System.out.printf("[%s] records are same!\n", tb);
+                System.out.printf("[%s][%s] records are same!\n",
+                                  TimeUtil.getCurrentTimeString(), tb);
             }
             long t2 = System.currentTimeMillis();
             DatabaseUtil.closeStatement(st2);
             DatabaseUtil.closeConnection(conn2);
-            System.out.printf("[%s] taking %d milliseconds\n", tb, (t2-t1));
+            System.out.printf("[%s][%s] taking %d milliseconds\n",
+                              TimeUtil.getCurrentTimeString(), tb, (t2-t1));
             if (!res && param.getCheckParam().isCheckDebug()) {
                 break;
             }
         }
         long tt2 = System.currentTimeMillis();
-        System.out.printf("total time: %d seconds\n", (tt2-tt1)/1000);
+        System.out.printf("[%s] total time: %d seconds\n",
+                          TimeUtil.getCurrentTimeString(), (tt2-tt1)/1000);
         DatabaseUtil.closeStatement(st1);
         DatabaseUtil.closeConnection(conn1);
 

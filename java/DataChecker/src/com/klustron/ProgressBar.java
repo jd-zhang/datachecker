@@ -3,6 +3,7 @@ package com.klustron;
 import java.io.PrintStream;
 
 import com.klustron.db.ThreadUtil;
+import com.klustron.db.TimeUtil;
 
 public class ProgressBar implements Runnable {
 
@@ -38,7 +39,7 @@ public class ProgressBar implements Runnable {
         long limit = processArg.getLimit();
         while (!processArg.isEnough()) {
             int curp = (int) (100.0 * processArg.getCurrent() / limit);
-            out.printf("[%s] progress %d%%\n", prefix, curp);
+            out.printf("[%s][%s] progress %d%%\n", TimeUtil.getCurrentTimeString(), prefix, curp);
             if (curp >= 100) {
                 break;
             }
