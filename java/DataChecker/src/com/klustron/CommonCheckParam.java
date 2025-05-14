@@ -144,12 +144,15 @@ public class CommonCheckParam {
            }
            // System.out.println(item);
            String[] pairs = item.split(":");
-           if (pairs == null || pairs.length != 2) {
-               throw new IllegalArgumentException(item);
+           if (pairs == null ) {
+               continue;
            }
            String tb = pairs[0].trim();
-           String step = pairs[1].trim();
-           pmap.put(tb, Integer.valueOf(step));
+           Integer time = 20;
+           if (pairs.length >= 2) {
+               time = Integer.valueOf(pairs[1]);
+           }
+           pmap.put(tb, time);
         }
         return pmap;
     }
@@ -239,7 +242,7 @@ public class CommonCheckParam {
     }
 
     public static void main(String[] args) {
-        Map<String, Integer> pmap = getProcessConfigMap("meter_en:5,meter_tj:15#meter_ey:4,meter_eu:10,meter_en:7");
+        Map<String, Integer> pmap = getProcessConfigMap("meter_en:5,meter_tj:15#meter_ey:4,meter_eu:10,meter_en:7,meter_eq");
         System.out.println(pmap.toString());
     }
 }

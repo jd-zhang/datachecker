@@ -7,22 +7,20 @@ import com.klustron.db.ThreadUtil;
 public class ProgressBar implements Runnable {
 
     private String prefix = null;
-    private int step = 1;
     private int interval = 1;
     private LimitArg processArg = null;
     private PrintStream out = null;
     private Thread thread = null;
 
-    public ProgressBar(String pfx, int step, int interval, LimitArg parg, PrintStream ps) {
+    public ProgressBar(String pfx, int interval, LimitArg parg, PrintStream ps) {
         this.prefix = pfx;
-        this.step = step;
         this.interval = interval;
         this.processArg = parg;
         this.out = ps;
     }
 
-    public ProgressBar(String prefix, int step, int interval, LimitArg parg) {
-        this(prefix, step, interval, parg, System.out);
+    public ProgressBar(String prefix, int interval, LimitArg parg) {
+        this(prefix,interval, parg, System.out);
     }
 
     public void stopProcessBar() {
@@ -43,7 +41,7 @@ public class ProgressBar implements Runnable {
             if (curp >= 100) {
                 break;
             }
-            ThreadUtil.sleep(interval);
+            ThreadUtil.sleep(1000 * interval);
         }
     }
 }

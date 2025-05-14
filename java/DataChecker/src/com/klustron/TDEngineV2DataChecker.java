@@ -220,7 +220,7 @@ public class TDEngineV2DataChecker {
         LimitArg dupArg = new LimitArg(param.getCheckParam().getTableDupMax());
         ProgressBar pbar = null;
         if (pcfgMap.containsKey(stable_name)) {
-            pbar = new ProgressBar(stable_name, pcfgMap.get(stable_name), 5000, reccntArg);
+            pbar = new ProgressBar(stable_name, pcfgMap.get(stable_name) , reccntArg);
             pbar.startProcessBar();
         }
         for (int i = 0; i < threads; i++) {
