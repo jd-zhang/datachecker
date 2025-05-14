@@ -4,14 +4,20 @@ public class LimitArg {
     private long limit;
     private long current;
     private boolean enough = false;
+    private boolean debug = false;
 
-    public LimitArg(long l, long c) {
+    public LimitArg(long l, long c, boolean debug) {
         this.limit = l;
         this.current = c;
+        this.debug = debug;
+    }
+
+    public LimitArg(long l, boolean debug) {
+        this(l, 0, debug);
     }
 
     public LimitArg(long l) {
-        this(l, 0);
+        this(l, 0, false);
     }
 
     public long getLimit() {
@@ -53,4 +59,13 @@ public class LimitArg {
     public boolean isEnough() {
         return (enough || (this.current >= this.limit));
     }
+
+    public boolean isDebug() {
+        return debug;
+    }
+
+    public void setDebug(boolean debug) {
+        this.debug = debug;
+    }
+
 }

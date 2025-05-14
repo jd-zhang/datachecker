@@ -440,7 +440,7 @@ public class TDEngineV2DataChecker {
                 continue;
             }
             boolean res = true;
-            LimitArg reccntArg = new LimitArg(cnt1);
+            LimitArg reccntArg = new LimitArg(cnt1, param.getCheckParam().isCheckDebug());
             if (stablemap.containsKey(tb)) {
                 res = check_STableStream_TDEngine_Klustron(td_conn_param, kl_conn_param,
                                                            st1, st2, tb, name1, name2,
