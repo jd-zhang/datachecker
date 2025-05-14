@@ -13,11 +13,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 
+import com.klustron.LimitArg;
 import com.klustron.TDEngineV2CheckParam;
 import com.klustron.db.DatabaseUtil;
 import com.klustron.db.MysqlHelper;
 import com.klustron.db.TDEngineHelperV2;
-import com.klustron.db.TDEngineHelperV2.LimitArg;
 import com.taosdata.jdbc.TSDBDriver;
 
 public class TestTDEngine1 {
@@ -148,7 +148,7 @@ public class TestTDEngine1 {
         long t1 = System.currentTimeMillis();
         int limit = 100;
         TDEngineV2CheckParam param = new TDEngineV2CheckParam();
-        int diff = TDEngineHelperV2.compare_TDEngine_Klustron(rs1,
+        long diff = TDEngineHelperV2.compare_TDEngine_Klustron(rs1,
                   tbname, "src", rs2, tbname, "dest", param, new LimitArg(1), new LimitArg(limit));
         if (diff == 0) {
             System.out.printf("Records are same\n");

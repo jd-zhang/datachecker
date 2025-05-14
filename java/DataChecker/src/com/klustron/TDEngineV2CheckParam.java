@@ -27,12 +27,13 @@ public class TDEngineV2CheckParam extends CommonCheckParam {
                                 int double_precision,
                                 int thread_cnt,
                                 String filter,
+                                String processcfg,
                                 String start_time,
                                 String end_time,
                                 int dup_max) {
         super(cdcdebug, checkdebug, sqldebug, stop_on_first, batch_count,
               batch_interval, table_diff_max, total_diff_max,
-              double_precision, thread_cnt, filter);
+              double_precision, thread_cnt, filter, processcfg);
         this.start_time = start_time;
         this.end_time = end_time;
         this.table_dup_max = dup_max;
@@ -77,8 +78,12 @@ public class TDEngineV2CheckParam extends CommonCheckParam {
         int double_precision = argmap.getInt("double_precision");
         int threads = argmap.getInt("threads");
         String filter = argmap.getString("table_filter");
-        return new TDEngineV2CheckParam(cdcdebug, checkdebug, sqldebug, stoponfirst, batch_cnt,
-            batch_sleep, table_diff, total_diff, double_precision, threads, filter, stt, ett, dup_max);
+        String processcfg = argmap.getString("progress_cfg");
+        return new TDEngineV2CheckParam(cdcdebug, checkdebug, sqldebug,
+                                        stoponfirst, batch_cnt, batch_sleep,
+                                        table_diff, total_diff, double_precision,
+                                        threads, filter, processcfg,
+                                        stt, ett, dup_max);
     }
 
     public static void setArgumentParser(ArgumentParser parser) {

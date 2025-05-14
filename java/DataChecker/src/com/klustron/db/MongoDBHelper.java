@@ -97,7 +97,7 @@ public class MongoDBHelper {
                     "[%s] The record in [%s] is:%s, but the record in %s is:%s",
                     colname, name1, getMongoDBRecordString(mdoc),
                     name2, getKlustronRecordString(rs));
-                res = new CheckResult(false, info);
+                res = new CheckResult(false, info, 0);
                 break;
             }
             has1 = mcur.hasNext();

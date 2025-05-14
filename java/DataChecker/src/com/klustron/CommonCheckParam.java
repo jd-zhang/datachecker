@@ -2,6 +2,9 @@ package com.klustron;
 
 import static net.sourceforge.argparse4j.impl.Arguments.storeTrue;
 
+import java.util.HashMap;
+import java.util.Map;
+
 import net.sourceforge.argparse4j.inf.ArgumentParser;
 import net.sourceforge.argparse4j.inf.Namespace;
 
@@ -16,13 +19,14 @@ public class CommonCheckParam {
     private int cur = 0;
 
     private int table_diff_max;
-    private int total_diff_max;
-    private int curdiff = 0;
+    private long total_diff_max;
+    private long curdiff = 0;
 
     private int doubleprecision;
     private int threadCount;
 
     private String table_filter;
+    private String progressCfg;
 
     public CommonCheckParam() {
         this.cdcdebug = false;
@@ -36,6 +40,7 @@ public class CommonCheckParam {
         this.doubleprecision = 15;
         this.threadCount = 1;
         this.table_filter = "";
+        this.progressCfg = "";
     }
 
     public CommonCheckParam(
@@ -46,10 +51,11 @@ public class CommonCheckParam {
             int batch_count,
             int batch_interval,
             int table_diff_max,
-            int total_diff_max,
+            long total_diff_max,
             int double_precision,
             int thread_cnt,
-            String filter) {
+            String filter,
+            String progress) {
         super();
         this.cdcdebug = cdcdebug;
         this.checkdebug = checkdebug;
@@ -62,6 +68,7 @@ public class CommonCheckParam {
         this.doubleprecision = double_precision;
         this.threadCount = thread_cnt;
         this.table_filter = filter;
+        this.progressCfg = progress;
     }
 
     public boolean isCdcDebug() {
@@ -118,6 +125,39 @@ public class CommonCheckParam {
         this.table_filter = table_filter;
     }
 
+    public String getProgressConfig() {
+        return progressCfg;
+    }
+
+    public void setProgressConfig(String progress_cfg) {
+        this.progressCfg = progress_cfg;
+    }
+
+    public static Map<String, Integer> getProcessConfigMap(String str) {
+        String cfg = str.trim();
+        Map<String, Integer> pmap = new HashMap<>();
+        String[] cfgs = cfg.split(",|#");
+        for (String c: cfgs) {
+           String item = c.trim();
+           if (item.equals("")) {
+               continue;
+           }
+           // System.out.println(item);
+           String[] pairs = item.split(":");
+           if (pairs == null || pairs.length != 2) {
+               throw new IllegalArgumentException(item);
+           }
+           String tb = pairs[0].trim();
+           String step = pairs[1].trim();
+           pmap.put(tb, Integer.valueOf(step));
+        }
+        return pmap;
+    }
+
+    public Map<String, Integer> getProcessConfigMap() {
+        return getProcessConfigMap(this.progressCfg);
+    }
+
     public void incrCount() {
         if (batch_interval <= 0 || batch_count <= 0) {
             return;
@@ -152,7 +192,7 @@ public class CommonCheckParam {
         return this.total_diff_max;
     }
 
-    public void addToTotalMax(int cnt) {
+    public void addToTotalMax(long cnt) {
         curdiff += cnt;
     }
 
@@ -172,12 +212,14 @@ public class CommonCheckParam {
         int batch_cnt = argmap.getInt("batch_count");
         int batch_sleep = argmap.getInt("batch_interval");
         int table_diff = argmap.getInt("table_diff_max");
-        int total_diff = argmap.getInt("total_diff_max");
+        long total_diff = argmap.getLong("total_diff_max");
         int double_precision = argmap.getInt("double_precision");
         int threads = argmap.getInt("threads");
         String filter = argmap.getString("table_filter");
+        String progresscfg = argmap.getString("progress_cfg");
         return new CommonCheckParam(cdcdebug, checkdebug, sqldebug, stoponfirst,
-            batch_cnt, batch_sleep, table_diff, total_diff, double_precision, threads, filter);
+            batch_cnt, batch_sleep, table_diff, total_diff, double_precision,
+            threads, filter, progresscfg);
     }
 
     public static void setArgumentParser(ArgumentParser parser) {
@@ -189,9 +231,15 @@ public class CommonCheckParam {
         parser.addArgument("--batch_count").help("The records checked in a batch").type(Integer.class).setDefault(-1);
         parser.addArgument("--batch_interval").help("The interval between batches").type(Integer.class).setDefault(-1);
         parser.addArgument("--table_diff_max").help("Max different records shown for a table").type(Integer.class).setDefault(10);
-        parser.addArgument("--total_diff_max").help("Max different records shown in total").type(Integer.class).setDefault(100);
+        parser.addArgument("--total_diff_max").help("Max different records shown in total").type(Long.class).setDefault(100);
         parser.addArgument("--table_filter").help("tables for check, use regular expression").setDefault(".*");
         parser.addArgument("--double_precision").help("The double precision").type(Integer.class).setDefault(13);
         parser.addArgument("--threads").help("max threads used for comparison").type(Integer.class).setDefault(4);
+        parser.addArgument("--progress_cfg").help("the progress display configuration").setDefault("");
+    }
+
+    public static void main(String[] args) {
+        Map<String, Integer> pmap = getProcessConfigMap("meter_en:5,meter_tj:15#meter_ey:4,meter_eu:10,meter_en:7");
+        System.out.println(pmap.toString());
     }
 }

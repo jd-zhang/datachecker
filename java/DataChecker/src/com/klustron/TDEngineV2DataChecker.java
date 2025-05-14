@@ -16,7 +16,6 @@ import com.klustron.db.CheckResult;
 import com.klustron.db.DatabaseUtil;
 import com.klustron.db.MysqlHelper;
 import com.klustron.db.TDEngineHelperV2;
-import com.klustron.db.TDEngineHelperV2.LimitArg;
 import com.klustron.db.ThreadUtil;
 
 import net.sourceforge.argparse4j.ArgumentParsers;
@@ -72,7 +71,7 @@ public class TDEngineV2DataChecker {
         // For String[], it is [subtb, sql1, table_name, sql2]
         private SubTableCheckThreadArg arg;
         private TDEngineV2ParserParam param = null;
-        LimitArg dupArg = null;
+        LimitArg dupArg = null, reccntArg = null;
         private CheckResult retres = null;
         private boolean useStream = false;
         private String name1 = null, name2 = null;
@@ -83,6 +82,7 @@ public class TDEngineV2DataChecker {
         public SubTableCheckThread_TDEngineKlustron(
                 TDEngineV2ParserParam param,
                 LimitArg darg,
+                LimitArg reccntArg,
                 SubTableCheckThreadArg thrarg,
                 CheckResult retres,
                 String n1,
@@ -159,6 +159,7 @@ public class TDEngineV2DataChecker {
                                                                                name2,
                                                                                chkparam,
                                                                                this.dupArg);
+                    reccntArg.incrCurrentSync(res.getNum());
                     if (!res.isSame()) {
                         System.out.println(res.getInfo());
                         retres.setSame(res.isSame());
@@ -198,7 +199,10 @@ public class TDEngineV2DataChecker {
         ConnectParam cparam1, ConnectParam cparam2,
         Statement st1, Statement st2, String stable_name,
         String name1, String name2,
-        Map<String, List<String>> stablemap, TDEngineV2ParserParam param)
+        Map<String, List<String>> stablemap,
+        TDEngineV2ParserParam param,
+        Map<String, Integer> pcfgMap,
+        LimitArg reccntArg)
             throws SQLException, IOException, InterruptedException {
         List<String> subtbs = stablemap.get(stable_name);
         String[] tagcols = TDEngineHelperV2.getTagColumnNamesArray(st1, stable_name);
@@ -213,16 +217,23 @@ public class TDEngineV2DataChecker {
         Thread[] thrs = new Thread[threads];
         CheckResult[] chkresarr = new CheckResult[threads];
         LimitArg dupArg = new LimitArg(param.getCheckParam().getTableDupMax());
+        ProgressBar pbar = null;
+        if (pcfgMap.containsKey(stable_name)) {
+            pbar = new ProgressBar(stable_name, pcfgMap.get(stable_name), 5000, reccntArg);
+            pbar.startProcessBar();
+        }
         for (int i = 0; i < threads; i++) {
             CheckResult res = new CheckResult();
             thrs[i] = new SubTableCheckThread_TDEngineKlustron(
-                              param, dupArg, subarg, res, name1, name2, cparam1, cparam2, false);
+                              param, dupArg, reccntArg, subarg, res, name1,
+                              name2, cparam1, cparam2, false);
             chkresarr[i] = res;
             thrs[i].start();
         }
         CheckResult streamres = new CheckResult();
         Thread streamthr = new SubTableCheckThread_TDEngineKlustron(
-                                   param, dupArg, streamarg, streamres, name1, name2, cparam1, cparam2, true);
+                                   param, dupArg, reccntArg, streamarg, streamres,
+                                   name1, name2, cparam1, cparam2, true);
         streamthr.start();
         // Set this currently, because TDEngine V2 does not support stream.
         int streamlimit = Integer.MAX_VALUE;
@@ -274,13 +285,19 @@ public class TDEngineV2DataChecker {
         if (!streamres.isSame()) {
             ret = false;
         }
+        if (pbar != null) {
+            reccntArg.setEnough(true);
+            pbar.stopProcessBar();
+        }
         return ret;
     }
 
     public static boolean check_RegTableStream_TDEngine_Klustron(Statement st1,
             Statement st2, String table_name,
             String name1, String name2,
-            TDEngineV2ParserParam param)
+            TDEngineV2ParserParam param,
+            Map<String, Integer> pcfgMap,
+            LimitArg reccntArg)
             throws SQLException, IOException, InterruptedException {
         boolean ret = true;
         TDEngineV2CheckParam chkparam = param.getCheckParam();
@@ -389,6 +406,7 @@ public class TDEngineV2DataChecker {
         Pattern pattern = Pattern.compile(regex, Pattern.UNICODE_CASE | Pattern.CASE_INSENSITIVE);
         long tt1 = System.currentTimeMillis();
         // System.out.printf("check list:%s\n", reglist.toString());
+        Map<String, Integer> pcfgMap = param.getCheckParam().getProcessConfigMap();
         for (String tb : reglist) {
             if (tb.equalsIgnoreCase(param.getCdcParam().getCdcTable())) {
                 continue;
@@ -417,11 +435,16 @@ public class TDEngineV2DataChecker {
                 continue;
             }
             boolean res = true;
+            LimitArg reccntArg = new LimitArg(cnt1);
             if (stablemap.containsKey(tb)) {
                 res = check_STableStream_TDEngine_Klustron(td_conn_param, kl_conn_param,
-                                                           st1, st2, tb, name1, name2, stablemap, param);
+                                                           st1, st2, tb, name1, name2,
+                                                           stablemap, param, pcfgMap,
+                                                           reccntArg);
             } else {
-                res = check_RegTableStream_TDEngine_Klustron(st1, st2, tb, name1, name2, param);
+                res = check_RegTableStream_TDEngine_Klustron(st1, st2, tb, name1,
+                                                             name2,param, pcfgMap,
+                                                             reccntArg);
             }
             if (res) {
                 System.out.printf("[%s] records are same!\n", tb);
