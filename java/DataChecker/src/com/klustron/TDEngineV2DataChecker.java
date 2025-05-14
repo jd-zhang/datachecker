@@ -95,6 +95,7 @@ public class TDEngineV2DataChecker {
             this.arg = thrarg;
             this.param = param;
             this.dupArg = darg;
+            this.reccntArg = reccntArg;
             this.retres = retres;
             this.name1 = n1;
             this.name2 = n2;
