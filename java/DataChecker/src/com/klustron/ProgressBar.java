@@ -40,12 +40,11 @@ public class ProgressBar implements Runnable {
         while (!processArg.isEnough()) {
             int curp = (int) (100.0 * processArg.getCurrent() / limit);
             if (processArg.isDebug()) {
-                out.printf("[%s][%s] progress %d%%\n", TimeUtil.getCurrentTimeString(), prefix, curp);
-            } else {
                 out.printf("[%s][%s] progress %d%%, current:%d, target:%d\n",
                            TimeUtil.getCurrentTimeString(), prefix, curp,
                            processArg.getCurrent(), limit);
-
+            } else {
+                out.printf("[%s][%s] progress %d%%\n", TimeUtil.getCurrentTimeString(), prefix, curp);
             }
             if (curp >= 100) {
                 break;
