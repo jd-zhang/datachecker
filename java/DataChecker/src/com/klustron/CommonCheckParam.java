@@ -12,7 +12,6 @@ public class CommonCheckParam {
     private boolean cdcdebug;
     private boolean checkdebug;
     private boolean sqldebug;
-    private boolean stop_on_first;
 
     private int batch_count;
     private int batch_interval;
@@ -32,7 +31,6 @@ public class CommonCheckParam {
         this.cdcdebug = false;
         this.checkdebug = true;
         this.sqldebug = false;
-        this.stop_on_first = true;
         this.batch_count = -1;
         this.batch_interval = 1000;
         this.table_diff_max = 10;
@@ -47,7 +45,6 @@ public class CommonCheckParam {
             boolean cdcdebug,
             boolean checkdebug,
             boolean sqldebug,
-            boolean stop_on_first,
             int batch_count,
             int batch_interval,
             int table_diff_max,
@@ -60,7 +57,6 @@ public class CommonCheckParam {
         this.cdcdebug = cdcdebug;
         this.checkdebug = checkdebug;
         this.sqldebug = sqldebug;
-        this.stop_on_first = stop_on_first;
         this.batch_count = batch_count;
         this.batch_interval = batch_interval;
         this.table_diff_max = table_diff_max;
@@ -92,13 +88,6 @@ public class CommonCheckParam {
 
     public void setSqlDebug(boolean v) {
         this.sqldebug = v;
-    }
-
-    public boolean isStopOnFirst() {
-        return stop_on_first;
-    }
-    public void setStopOnFirst(boolean stop_on_first) {
-        this.stop_on_first = stop_on_first;
     }
 
     public int getDoublePrecision() {
@@ -211,7 +200,6 @@ public class CommonCheckParam {
         boolean cdcdebug = argmap.getBoolean("cdcdebug");
         boolean checkdebug = argmap.getBoolean("checkdebug");
         boolean sqldebug = argmap.getBoolean("sqldebug");
-        boolean stoponfirst = argmap.getBoolean("stop_on_first");
         int batch_cnt = argmap.getInt("batch_count");
         int batch_sleep = argmap.getInt("batch_interval");
         int table_diff = argmap.getInt("table_diff_max");
@@ -220,7 +208,7 @@ public class CommonCheckParam {
         int threads = argmap.getInt("threads");
         String filter = argmap.getString("table_filter");
         String progresscfg = argmap.getString("progress_cfg");
-        return new CommonCheckParam(cdcdebug, checkdebug, sqldebug, stoponfirst,
+        return new CommonCheckParam(cdcdebug, checkdebug, sqldebug,
             batch_cnt, batch_sleep, table_diff, total_diff, double_precision,
             threads, filter, progresscfg);
     }
@@ -230,7 +218,6 @@ public class CommonCheckParam {
         parser.addArgument("--cdcdebug").help("whether to turn on cdc operation debug").action(storeTrue());
         parser.addArgument("--checkdebug").help("whether to turn on check operation debug").action(storeTrue());
         parser.addArgument("--sqldebug").help("whether to turn on check sql debug").action(storeTrue());
-        parser.addArgument("--stop_on_first").help("whether to turn on check operation debug").action(storeTrue());
         parser.addArgument("--batch_count").help("The records checked in a batch").type(Integer.class).setDefault(-1);
         parser.addArgument("--batch_interval").help("The interval between batches").type(Integer.class).setDefault(-1);
         parser.addArgument("--table_diff_max").help("Max different records shown for a table").type(Integer.class).setDefault(10);
