@@ -1,8 +1,8 @@
 package com.klustron;
 
 public class LimitArg {
-    long limit;
-    long current;
+    private long limit;
+    private long current;
     private boolean enough = false;
 
     public LimitArg(long l, long c) {
