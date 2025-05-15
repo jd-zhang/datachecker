@@ -80,7 +80,7 @@ public class TDEngineV2DataChecker {
         private ConnectParam connparam1 = null, connparam2 = null;
         private Connection conn1 = null, conn2 = null;
         private Statement st1 = null, st2 = null;
-        private long[] timepair;
+        private LongPair timepair;
 
         public SubTableCheckThread_TDEngineKlustron(
                 TDEngineV2ParserParam param,
@@ -92,7 +92,7 @@ public class TDEngineV2DataChecker {
                 String n2,
                 ConnectParam cparam1,
                 ConnectParam cparam2,
-                long[] pair,
+                LongPair pair,
                 boolean usestream
                 ) {
             super();
@@ -160,11 +160,11 @@ public class TDEngineV2DataChecker {
                     }
                     if (res1 != null) {
                         rs1 = res1.getResultSet();
-                        timepair[0] += res1.getMillis();
+                        timepair.incrFirstSync(res1.getMillis());
                     }
                     if (res2 != null) {
                         rs2 = res2.getResultSet();
-                        timepair[1] = res2.getMillis();
+                        timepair.incrFirstSync(res2.getMillis());
                     }
                     CheckResult res = TDEngineHelperV2.check_TDEngine_Klustron(rs1,
                                                                                subtb,
@@ -238,14 +238,12 @@ public class TDEngineV2DataChecker {
             pbar = new ProgressBar(stable_name, pcfgMap.get(stable_name) , reccntArg);
             pbar.startProcessBar();
         }
-        long[] timepair = new long[] {0,0};
-        long[][] thrpairs = new long[threads][2];
+        LongPair timepair = new LongPair();
         for (int i = 0; i < threads; i++) {
             CheckResult res = new CheckResult();
-            thrpairs[i] = new long[] {0,0};
             thrs[i] = new SubTableCheckThread_TDEngineKlustron(
                               param, dupArg, reccntArg, subarg, res, name1,
-                              name2, cparam1, cparam2, thrpairs[i], false);
+                              name2, cparam1, cparam2, timepair, false);
             chkresarr[i] = res;
             thrs[i].start();
         }
@@ -304,17 +302,13 @@ public class TDEngineV2DataChecker {
         if (!streamres.isSame()) {
             ret = false;
         }
-        for (int i = 0; i < threads;i++) {
-            timepair[0] += thrpairs[i][0];
-            timepair[1] += thrpairs[i][1];
-        }
         if (pbar != null) {
             reccntArg.setEnough(true);
             pbar.stopProcessBar();
         }
         if (param.getCheckParam().isCheckDebug()) {
             System.out.printf("[%s] tdengine query time:%d, klustron query time:%d\n",
-                              stable_name, timepair[0], timepair[1]);
+                              stable_name, timepair.getFirst(), timepair.getSecond());
         }
         return ret;
     }
