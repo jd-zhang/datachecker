@@ -233,12 +233,13 @@ public class TDEngineV2DataChecker {
         Thread[] thrs = new Thread[threads];
         CheckResult[] chkresarr = new CheckResult[threads];
         LimitArg dupArg = new LimitArg(param.getCheckParam().getTableDupMax());
+        LongPair timepair = new LongPair();
         ProgressBar pbar = null;
         if (pcfgMap.containsKey(stable_name)) {
-            pbar = new ProgressBar(stable_name, pcfgMap.get(stable_name) , reccntArg);
+            pbar = new ProgressBar(stable_name, pcfgMap.get(stable_name) , reccntArg, timepair);
             pbar.startProcessBar();
         }
-        LongPair timepair = new LongPair();
+
         for (int i = 0; i < threads; i++) {
             CheckResult res = new CheckResult();
             thrs[i] = new SubTableCheckThread_TDEngineKlustron(

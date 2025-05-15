@@ -22,15 +22,16 @@ public class ProgressBar implements Runnable {
         this.out = ps;
     }
 
+    public ProgressBar(String pfx, int interval, LimitArg parg, LongPair tpair) {
+        this(pfx, interval, parg, tpair, System.out);
+    }
+
     public ProgressBar(String pfx, int interval, LimitArg parg, PrintStream ps) {
-        this.prefix = pfx;
-        this.interval = interval;
-        this.processArg = parg;
-        this.out = ps;
+        this(pfx, interval, parg, null, ps);
     }
 
     public ProgressBar(String prefix, int interval, LimitArg parg) {
-        this(prefix,interval, parg, System.out);
+        this(prefix,interval, parg, null, System.out);
     }
 
     public void stopProcessBar() {
