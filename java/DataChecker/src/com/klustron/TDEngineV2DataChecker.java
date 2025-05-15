@@ -164,7 +164,7 @@ public class TDEngineV2DataChecker {
                     }
                     if (res2 != null) {
                         rs2 = res2.getResultSet();
-                        timepair.incrFirstSync(res2.getMillis());
+                        timepair.incrSecondSync(res2.getMillis());
                     }
                     CheckResult res = TDEngineHelperV2.check_TDEngine_Klustron(rs1,
                                                                                subtb,
