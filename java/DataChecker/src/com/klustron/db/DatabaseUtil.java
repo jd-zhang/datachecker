@@ -15,6 +15,33 @@ import java.util.Set;
 
 public class DatabaseUtil {
 
+    public static class ResultSetWithTime {
+        public ResultSet res;
+        long millis;
+
+        public ResultSetWithTime(ResultSet res, long millis) {
+            super();
+            this.res = res;
+            this.millis = millis;
+        }
+
+        public ResultSet getResultSet() {
+            return res;
+        }
+
+        public void setResultSet(ResultSet res) {
+            this.res = res;
+        }
+
+        public long getMillis() {
+            return millis;
+        }
+
+        public void setMillis(long millis) {
+            this.millis = millis;
+        }
+    }
+
     public static int getRecordCount(Statement st, String table) throws SQLException {
         try {
             ResultSet rs = st.executeQuery(String.format("select count(*) from %s",
@@ -130,6 +157,19 @@ public class DatabaseUtil {
         return rs;
     }
 
+    public static ResultSetWithTime getResultSetWithTime(Statement st, String sql) {
+        ResultSet rs = null;
+        try {
+            long t1 = System.currentTimeMillis();
+            rs = st.executeQuery(sql);
+            long t2 = System.currentTimeMillis();
+            return new ResultSetWithTime(rs, t2-t1);
+        } catch (Exception ex) {
+            ex.printStackTrace();
+            return null;
+        }
+    }
+
     public static ResultSet getResultSetStream(Statement st, String sql)
         throws SQLException {
         ResultSet rs = null;
@@ -160,6 +200,24 @@ public class DatabaseUtil {
                 ex.printStackTrace();
             }
             return rs;
+        }
+
+    public static ResultSetWithTime getResultSetStreamWithTime(Statement st, String sql)
+            throws SQLException {
+            ResultSet rs = null;
+            try {
+                long t1 = System.currentTimeMillis();
+                Connection conn = st.getConnection();
+                PreparedStatement ps = conn.prepareStatement(sql,
+                                                             ResultSet.TYPE_FORWARD_ONLY,
+                                                             ResultSet.CONCUR_READ_ONLY);
+                rs = ps.executeQuery();
+                long t2 = System.currentTimeMillis();
+                return new ResultSetWithTime(rs, t2-t1);
+            } catch (Exception ex) {
+                ex.printStackTrace();
+                return null;
+            }
         }
 
     public static double reducePrecision(double v, DecimalFormat df) {

@@ -14,6 +14,7 @@ import java.util.regex.Pattern;
 
 import com.klustron.db.CheckResult;
 import com.klustron.db.DatabaseUtil;
+import com.klustron.db.DatabaseUtil.ResultSetWithTime;
 import com.klustron.db.MysqlHelper;
 import com.klustron.db.TDEngineHelperV2;
 import com.klustron.db.ThreadUtil;
@@ -79,6 +80,7 @@ public class TDEngineV2DataChecker {
         private ConnectParam connparam1 = null, connparam2 = null;
         private Connection conn1 = null, conn2 = null;
         private Statement st1 = null, st2 = null;
+        private long[] times;
 
         public SubTableCheckThread_TDEngineKlustron(
                 TDEngineV2ParserParam param,
@@ -90,6 +92,7 @@ public class TDEngineV2DataChecker {
                 String n2,
                 ConnectParam cparam1,
                 ConnectParam cparam2,
+                long[] restimes,
                 boolean usestream
                 ) {
             super();
@@ -102,6 +105,7 @@ public class TDEngineV2DataChecker {
             this.name2 = n2;
             this.connparam1 = cparam1;
             this.connparam2 = cparam2;
+            this.times = restimes;
             this.useStream = usestream;
             conn1 = TDEngineHelperV2.getTDEngineConnection(connparam1.getHost(), connparam1.getPort(),
                                                            connparam1.getUser(), connparam1.getPassword(),
@@ -146,12 +150,21 @@ public class TDEngineV2DataChecker {
                         System.out.printf("sql1:%s\n", sql1);
                         System.out.printf("sql2:%s\n", sql2);
                     }
+                    ResultSetWithTime res1 = null, res2 = null;
                     if (useStream) {
-                        rs1 = DatabaseUtil.getResultSetStream(st1, sql1, 10000);
-                        rs2 = DatabaseUtil.getResultSetStream(st2, sql2);
+                        res1 = DatabaseUtil.getResultSetStreamWithTime(st1, sql1);
+                        res2 = DatabaseUtil.getResultSetStreamWithTime(st2, sql2);
                     } else {
-                        rs1 = DatabaseUtil.getResultSet(st1, sql1);
-                        rs2 = DatabaseUtil.getResultSet(st2, sql2);
+                        res1 = DatabaseUtil.getResultSetWithTime(st1, sql1);
+                        res2 = DatabaseUtil.getResultSetWithTime(st2, sql2);
+                    }
+                    if (res1 != null) {
+                        rs1 = res1.getResultSet();
+                        times[0] += res1.getMillis();
+                    }
+                    if (res2 != null) {
+                        rs2 = res2.getResultSet();
+                        times[1] = res2.getMillis();
                     }
                     CheckResult res = TDEngineHelperV2.check_TDEngine_Klustron(rs1,
                                                                                subtb,
@@ -225,18 +238,19 @@ public class TDEngineV2DataChecker {
             pbar = new ProgressBar(stable_name, pcfgMap.get(stable_name) , reccntArg);
             pbar.startProcessBar();
         }
+        long[] times = new long[] {0,0};
         for (int i = 0; i < threads; i++) {
             CheckResult res = new CheckResult();
             thrs[i] = new SubTableCheckThread_TDEngineKlustron(
                               param, dupArg, reccntArg, subarg, res, name1,
-                              name2, cparam1, cparam2, false);
+                              name2, cparam1, cparam2, times, false);
             chkresarr[i] = res;
             thrs[i].start();
         }
         CheckResult streamres = new CheckResult();
         Thread streamthr = new SubTableCheckThread_TDEngineKlustron(
                                    param, dupArg, reccntArg, streamarg, streamres,
-                                   name1, name2, cparam1, cparam2, true);
+                                   name1, name2, cparam1, cparam2, times, true);
         streamthr.start();
         // Set this currently, because TDEngine V2 does not support stream.
         int streamlimit = Integer.MAX_VALUE;
@@ -291,6 +305,10 @@ public class TDEngineV2DataChecker {
         if (pbar != null) {
             reccntArg.setEnough(true);
             pbar.stopProcessBar();
+        }
+        if (param.getCheckParam().isCheckDebug()) {
+            System.out.printf("[%s] tdengine query time:%d, klustron query time:%d\n",
+                              stable_name, times[0], times[1]);
         }
         return ret;
     }
