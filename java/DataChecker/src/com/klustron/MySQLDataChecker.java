@@ -22,6 +22,7 @@ import net.sourceforge.argparse4j.inf.Namespace;
 
 public class MySQLDataChecker {
 
+
     public static boolean compareTableDump(Statement st1, Statement st2, String table_name,
                                            long cnt1, long cnt2, long limit)
             throws SQLException, IOException, InterruptedException {
@@ -89,6 +90,7 @@ public class MySQLDataChecker {
 
     // This does not use stream, but use offset/limit, but it is very slow.
     // it takes 2300+ seconds to compare 64 million records table.
+    @Deprecated
     public static CheckResult checkTable(Statement st1, Statement st2,
                                                                  String table_name, long cnt1,
                                                                  long cnt2, long limit, CommonCheckParam param)
@@ -235,6 +237,9 @@ public class MySQLDataChecker {
             int cnt1 = DatabaseUtil.getRecordCount(st1, tb);
             int cnt2 = DatabaseUtil.getRecordCount(st2, tb);
             System.out.printf("[%s] records in source:%d, records in target:%d\n", tb, cnt1, cnt2);
+            if (cnt1 < 0 || cnt2 < 0) {
+                continue;
+            }
             boolean same = diffTableDumpStream(st1, st2, tb);
             if (same) {
                 System.out.printf("[%s] records are same\n", tb);
@@ -285,14 +290,14 @@ public class MySQLDataChecker {
             }
             int cnt1 = DatabaseUtil.getRecordCount(st1, tb);
             int cnt2 = DatabaseUtil.getRecordCount(st2, tb);
+            if (param.isCheckDebug() || cnt1 < 0 || cnt2 < 0) {
+                System.out.printf("[%s] records in source:%d, records in target:%d\n", tb, cnt1, cnt2);
+            }
             if (cnt1 >= 0) {
                 tnum1 += cnt1;
             }
             if (cnt2 >= 0) {
                 tnum2 += cnt2;
-            }
-            if (param.isCheckDebug() || cnt1 < 0 || cnt2 < 0) {
-                System.out.printf("[%s] records in source:%d, records in target:%d\n", tb, cnt1, cnt2);
             }
             if (cnt1 < 0 || cnt2 < 0) {
                 continue;
@@ -358,14 +363,14 @@ public class MySQLDataChecker {
             }
             int cnt1 = DatabaseUtil.getRecordCount(st1, tb);
             int cnt2 = DatabaseUtil.getRecordCount(st2, tb);
+            if (param.isCheckDebug() || cnt1 < 0 || cnt2 < 0) {
+                System.out.printf("[%s] records in source:%d, records in target:%d\n", tb, cnt1, cnt2);
+            }
             if (cnt1 >= 0) {
                 tnum1 += cnt1;
             }
             if (cnt2 >= 0) {
                 tnum2 += cnt2;
-            }
-            if (param.isCheckDebug() || cnt1 < 0 || cnt2 < 0) {
-                System.out.printf("[%s] records in source:%d, records in target:%d\n", tb, cnt1, cnt2);
             }
             if (cnt1 < 0 || cnt2 < 0) {
                 continue;
