@@ -221,7 +221,7 @@ public class CommonCheckParam {
         parser.addArgument("--batch_count").help("The records checked in a batch").type(Integer.class).setDefault(-1);
         parser.addArgument("--batch_interval").help("The interval between batches").type(Integer.class).setDefault(-1);
         parser.addArgument("--table_diff_max").help("Max different records shown for a table").type(Integer.class).setDefault(10);
-        parser.addArgument("--total_diff_max").help("Max different records shown in total").type(Long.class).setDefault(100);
+        parser.addArgument("--total_diff_max").help("Max different records shown in total").type(Long.class).setDefault(100L);
         parser.addArgument("--table_filter").help("tables for check, use regular expression").setDefault(".*");
         parser.addArgument("--double_precision").help("The double precision").type(Integer.class).setDefault(13);
         parser.addArgument("--threads").help("max threads used for comparison").type(Integer.class).setDefault(4);

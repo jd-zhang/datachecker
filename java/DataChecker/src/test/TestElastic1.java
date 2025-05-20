@@ -207,7 +207,7 @@ public class TestElastic1 {
         //test1("kunlun2");
         //test2("kunlun2");
        // test3("kunlun2");
-       // test4("kunlun2");
-        test5("kunlun2");
+        test4("kunlun2");
+       // test5("kunlun2");
     }
 }
