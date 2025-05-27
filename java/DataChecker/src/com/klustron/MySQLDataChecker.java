@@ -11,6 +11,7 @@ import java.util.regex.Pattern;
 
 import com.klustron.db.CheckResult;
 import com.klustron.db.DatabaseUtil;
+import com.klustron.db.KlustronHelper;
 import com.klustron.db.MysqlHelper;
 import com.klustron.db.SqlResultComparator;
 
@@ -24,11 +25,19 @@ public class MySQLDataChecker {
 
 
     public static boolean compareTableDump(Statement st1, Statement st2, String table_name,
-                                           long cnt1, long cnt2, long limit)
+                                           long cnt1, long cnt2, long limit, String src)
             throws SQLException, IOException, InterruptedException {
         List<String> columns = MysqlHelper.getColumnNames(st1, table_name);
-        List<String> primaries = MysqlHelper.getPrimaryKeyList(st1, table_name);
-        List<String> uniqs = MysqlHelper.getUniqueKeyList(st1, table_name);
+        List<String> primaries = null, uniqs = null;
+        if (src.equalsIgnoreCase("mysql")) {
+            primaries = MysqlHelper.getPrimaryKeyList(st1, table_name);
+            uniqs = MysqlHelper.getUniqueKeyList(st1, table_name);
+        } else if (src.equalsIgnoreCase("klustron")) {
+            primaries = KlustronHelper.getPrimaryKeyList(st1, table_name);
+            uniqs = KlustronHelper.getUniqueKeyList(st1, table_name);
+        } else {
+            throw new RuntimeException(String.format("bad src:%s", src));
+        }
         String cols = String.join(",", columns);
         String orderby = cols;
         if (primaries.size() > 0) {
@@ -56,11 +65,19 @@ public class MySQLDataChecker {
         return (retv == 0);
     }
 
-    public static boolean diffTableDumpStream(Statement st1, Statement st2, String table_name)
+    public static boolean diffTableDumpStream(Statement st1, Statement st2, String table_name, String src)
             throws SQLException, IOException, InterruptedException {
         List<String> columns = MysqlHelper.getColumnNames(st1, table_name);
-        List<String> primaries = MysqlHelper.getPrimaryKeyList(st1, table_name);
-        List<String> uniqs = MysqlHelper.getUniqueKeyList(st1, table_name);
+        List<String> primaries = null, uniqs = null;
+        if (src.equalsIgnoreCase("mysql")) {
+            primaries = MysqlHelper.getPrimaryKeyList(st1, table_name);
+            uniqs = MysqlHelper.getUniqueKeyList(st1, table_name);
+        } else if (src.equalsIgnoreCase("klustron")) {
+            primaries = KlustronHelper.getPrimaryKeyList(st1, table_name);
+            uniqs = KlustronHelper.getUniqueKeyList(st1, table_name);
+        } else {
+            throw new RuntimeException(String.format("bad src:%s", src));
+        }
         String cols = String.join(",", columns);
         String orderby = cols;
         if (primaries.size() > 0) {
@@ -92,12 +109,21 @@ public class MySQLDataChecker {
     // it takes 2300+ seconds to compare 64 million records table.
     @Deprecated
     public static CheckResult checkTable(Statement st1, Statement st2,
-                                                                 String table_name, long cnt1,
-                                                                 long cnt2, long limit, CommonCheckParam param)
+                                          String table_name, long cnt1,
+                                          long cnt2, long limit,
+                                          CommonCheckParam param, String src)
             throws SQLException, IOException, InterruptedException {
         List<String> columns = MysqlHelper.getColumnNames(st1, table_name);
-        List<String> primaries = MysqlHelper.getPrimaryKeyList(st1, table_name);
-        List<String> uniqs = MysqlHelper.getUniqueKeyList(st1, table_name);
+        List<String> primaries = null, uniqs = null;
+        if (src.equalsIgnoreCase("mysql")) {
+            primaries = MysqlHelper.getPrimaryKeyList(st1, table_name);
+            uniqs = MysqlHelper.getUniqueKeyList(st1, table_name);
+        } else if (src.equalsIgnoreCase("klustron")) {
+            primaries = KlustronHelper.getPrimaryKeyList(st1, table_name);
+            uniqs = KlustronHelper.getUniqueKeyList(st1, table_name);
+        } else {
+            throw new RuntimeException(String.format("bad src:%s", src));
+        }
         String cols = String.join(",", columns);
         String orderby = cols;
         if (primaries.size() > 0) {
@@ -137,11 +163,20 @@ public class MySQLDataChecker {
     // This use stream to read records, it is much faster.
     // it takes 225 seconds to compare 64 million records.
     public static CheckResult checkTableStream(Statement st1, Statement st2,
-                                                                 String table_name, CommonCheckParam param)
+                                               String table_name, CommonCheckParam param,
+                                               String src)
             throws SQLException, IOException, InterruptedException {
         List<String> columns = MysqlHelper.getColumnNames(st1, table_name);
-        List<String> primaries = MysqlHelper.getPrimaryKeyList(st1, table_name);
-        List<String> uniqs = MysqlHelper.getUniqueKeyList(st1, table_name);
+        List<String> primaries = null, uniqs = null;
+        if (src.equalsIgnoreCase("mysql")) {
+            primaries = MysqlHelper.getPrimaryKeyList(st1, table_name);
+            uniqs = MysqlHelper.getUniqueKeyList(st1, table_name);
+        } else if (src.equalsIgnoreCase("klustron")) {
+            primaries = KlustronHelper.getPrimaryKeyList(st1, table_name);
+            uniqs = KlustronHelper.getUniqueKeyList(st1, table_name);
+        } else {
+            throw new RuntimeException(String.format("bad src:%s", src));
+        }
         String cols = String.join(",", columns);
         String orderby = cols;
         if (primaries.size() > 0) {
@@ -177,11 +212,19 @@ public class MySQLDataChecker {
     // it takes 225 seconds to compare 64 million records.
     public static CheckResult diffTableStream(
         Statement st1, Statement st2, String table_name,
-        CommonCheckParam param)
+        CommonCheckParam param, String src)
             throws SQLException, IOException, InterruptedException {
         List<String> columns = MysqlHelper.getColumnNames(st1, table_name);
-        List<String> primaries = MysqlHelper.getPrimaryKeyList(st1, table_name);
-        List<String> uniqs = MysqlHelper.getUniqueKeyList(st1, table_name);
+        List<String> primaries = null, uniqs = null;
+        if (src.equalsIgnoreCase("mysql")) {
+            primaries = MysqlHelper.getPrimaryKeyList(st1, table_name);
+            uniqs = MysqlHelper.getUniqueKeyList(st1, table_name);
+        } else if (src.equalsIgnoreCase("klustron")) {
+            primaries = KlustronHelper.getPrimaryKeyList(st1, table_name);
+            uniqs = KlustronHelper.getUniqueKeyList(st1, table_name);
+        } else {
+            throw new RuntimeException(String.format("bad src:%s", src));
+        }
         String cols = String.join(",", columns);
         String orderby = cols;
         if (primaries.size() > 0) {
@@ -230,6 +273,7 @@ public class MySQLDataChecker {
         Statement st1 = conn1.createStatement();
         Statement st2 = conn2.createStatement();
         List<String> tables = MysqlHelper.getTableNames(st1);
+        String src = argmap.getString("src");
         boolean ret = true;
         for (String tb : tables) {
             long t1 = System.currentTimeMillis();
@@ -240,7 +284,7 @@ public class MySQLDataChecker {
             if (cnt1 < 0 || cnt2 < 0) {
                 continue;
             }
-            boolean same = diffTableDumpStream(st1, st2, tb);
+            boolean same = diffTableDumpStream(st1, st2, tb, src);
             if (same) {
                 System.out.printf("[%s] records are same\n", tb);
             } else {
@@ -269,6 +313,7 @@ public class MySQLDataChecker {
         Statement st1 = conn1.createStatement();
         Statement st2 = conn2.createStatement();
         List<String> tables = MysqlHelper.getTableNames(st1);
+        String src = argmap.getString("src");
         //List<String> tables = new ArrayList<>();
         //tables.add("supp_order_info_interface");
         boolean ret = true;
@@ -303,7 +348,7 @@ public class MySQLDataChecker {
                 continue;
             }
             // SqlResultComparator.CheckResult res = compareTableStream(st1, st2, tb);
-            CheckResult res = checkTableStream(st1, st2, tb, param);
+            CheckResult res = checkTableStream(st1, st2, tb, param, src);
             if (res != null) {
                 if (!res.isSame()) {
                     ret = false;
@@ -341,6 +386,7 @@ public class MySQLDataChecker {
                argmap.getString("dest_db"));
         Statement st1 = conn1.createStatement();
         Statement st2 = conn2.createStatement();
+        String src = argmap.getString("src");
         List<String> tables = MysqlHelper.getTableNames(st1);
         //List<String> tables = new ArrayList<>();
         //tables.add("supp_order_info_interface");
@@ -376,7 +422,7 @@ public class MySQLDataChecker {
                 continue;
             }
             // SqlResultComparator.CheckResult res = compareTableStream(st1, st2, tb);
-            CheckResult res = diffTableStream(st1, st2, tb, param);
+            CheckResult res = diffTableStream(st1, st2, tb, param, src);
             if (res != null) {
                 if (!res.isSame()) {
                     ret = false;

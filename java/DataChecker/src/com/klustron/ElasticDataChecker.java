@@ -37,14 +37,15 @@ public class ElasticDataChecker {
             name2 = "src";
         }
         ElasticsearchClient esclient = ElasticSearchHelper.getElasticSearchClient(
-                                 "http", ecp.getHost(), ecp.getPort(), ecp.getUser(),
+                                 argmap.getString("proto"), ecp.getHost(), ecp.getPort(), ecp.getUser(),
                                  ecp.getPassword());
         Connection conn = MysqlHelper.getMySQLConnection(kcp.getHost(), kcp.getPort(),
                                                          kcp.getUser(), kcp.getPassword(),
                                                          kcp.getDb());
         String idxname = ecp.getDb();
         Statement st = conn.createStatement();
-        Map<String, String> docmap = ElasticSearchHelper.getDocMap(esclient, idxname);
+        int batchsize = 100;
+        Map<String, String> docmap = ElasticSearchHelper.getDocMap(esclient, idxname, batchsize);
         String sql = String.format("select * from %s order by __sys_obj_id__", idxname);
         ResultSet rs = DatabaseUtil.getResultSet(st, sql);
         CheckResult res = ElasticSearchHelper.check_ES_Klustron(idxname, docmap, name1, rs, name2);
@@ -74,6 +75,8 @@ public class ElasticDataChecker {
         ConnectParam.setArgumentParser(parser, "dest", "192.168.0.15", 19303, "abc", "abc", "kunlun");
         parser.addArgument("--src").help("source").choices("es", "klustron").required(true);
         parser.addArgument("--dest").help("destination").choices("es", "klustron").required(true);
+        parser.addArgument("--proto").help("The protocol, http by default").
+            choices("http","https").setDefault("http");
         CommonCheckParam.setArgumentParser(parser);
         Namespace res = parser.parseArgs(args);
         return res;
@@ -81,7 +84,7 @@ public class ElasticDataChecker {
 
     public static void main(String[] args)  {
         try {
-            Namespace res = parseArgs("MongoDBDataChecker", args);
+            Namespace res = parseArgs("ElasticSearchDataChecker", args);
             // System.out.println(res);
             checkTablesNoCDC(res);
         } catch(HelpScreenException he) {

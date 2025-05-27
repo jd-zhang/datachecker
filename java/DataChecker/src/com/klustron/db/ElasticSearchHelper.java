@@ -55,10 +55,10 @@ public class ElasticSearchHelper {
         return getElasticSearchClient(proto, host, port, "", "");
     }
 
-    public static Map<String, String> getDocMap(ElasticsearchClient esclient, String idxname) throws Exception {
+    public static Map<String, String> getDocMap(ElasticsearchClient esclient, String idxname, int batchsize) throws Exception {
         SearchResponse<Document> resp = esclient.search(c -> c.index(idxname)
                                                               .query(q -> q.matchAll(ma -> ma))
-                                                              .size(10)
+                                                              .size(batchsize)
                                                               .scroll(t -> t.time("2m")),
                                                         Document.class);
         Map<String, String> resmap = new HashMap<>();

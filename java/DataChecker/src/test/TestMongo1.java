@@ -102,9 +102,46 @@ public class TestMongo1 {
         client.close();
     }
 
+    public static void test4(int start) {
+        String uri = "mongodb://kunlun:Kunlun1#@192.168.0.16:27017";
+        MongoClient client = MongoClients.create(uri);
+        MongoDatabase db = client.getDatabase("cdcdb");
+        long t1 = System.currentTimeMillis();
+        String[] types = new String[] {"type1", "type2", "type3"};
+        for (int i = 0; i < 4; i++) {
+            String tbname = "tb"+i;
+            db.createCollection(tbname);
+            MongoCollection<Document> table = db.getCollection(tbname);
+            int count=20000;
+            for (int j = 0; j < count; j++) {
+                int seqno = j + start;
+                Document doc = new Document();
+                doc.put("name", "name"+seqno);
+                Document extdoc = new Document();
+                extdoc.put("type", types[seqno % types.length]);
+                extdoc.put("info1", "extra info");
+                doc.put("extra", extdoc);
+                doc.put("seqno", seqno);
+                table.insertOne(doc);
+            }
+        }
+        long t2 = System.currentTimeMillis();
+        System.out.printf("taking %d milliseconds\n", (t2-t1));
+
+        for (int i = 0; i < 4; i++) {
+            String tbname = "tb"+i;
+            MongoCollection<Document> table = db.getCollection(tbname);
+            long sz = table.countDocuments();
+            System.out.printf("[%s] %d records\n", tbname, sz);
+        }
+
+        client.close();
+    }
+
     public static void main(String[] args) throws Exception {
         // test1();
-        test2();
+        // test2();
        // test3();
+        test4(25000);
     }
 }
