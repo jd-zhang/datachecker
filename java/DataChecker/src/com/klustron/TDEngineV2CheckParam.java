@@ -22,7 +22,7 @@ public class TDEngineV2CheckParam extends CommonCheckParam {
                                 int batch_count,
                                 int batch_interval,
                                 int table_diff_max,
-                                int total_diff_max,
+                                long total_diff_max,
                                 int double_precision,
                                 int thread_cnt,
                                 String filter,
@@ -69,7 +69,7 @@ public class TDEngineV2CheckParam extends CommonCheckParam {
         int batch_cnt = argmap.getInt("batch_count");
         int batch_sleep = argmap.getInt("batch_interval");
         int table_diff = argmap.getInt("table_diff_max");
-        int total_diff = argmap.getInt("total_diff_max");
+        long total_diff = argmap.getLong("total_diff_max");
         String stt = argmap.getString("start_time");
         String ett = argmap.getString("end_time");
         int dup_max = argmap.getInt("table_dup_max");
