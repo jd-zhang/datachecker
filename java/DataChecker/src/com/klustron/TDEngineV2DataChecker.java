@@ -222,7 +222,8 @@ public class TDEngineV2DataChecker {
         Map<String, Integer> pcfgMap,
         LimitArg reccntArg)
             throws SQLException, IOException, InterruptedException {
-        List<String> subtbs = stablemap.get(stable_name);
+        // List<String> subtbs = stablemap.get(stable_name);
+        List<String> subtbs = TDEngineHelperV2.getSubTableNamesUsingPrefix(st1, stable_name);
         String[] tagcols = TDEngineHelperV2.getTagColumnNamesArray(st1, stable_name);
         List<String> cols = TDEngineHelperV2.getColumnNamesList(st1, stable_name);
         boolean ret = true;
@@ -429,7 +430,11 @@ public class TDEngineV2DataChecker {
 
         List<String> reglist = new ArrayList<>();
         Map<String, List<String>> stablemap = new HashMap<>();
-        TDEngineHelperV2.getTables(st1, reglist, stablemap);
+        List<String> stables = TDEngineHelperV2.getSTableNames(st1);
+        for (String stbname: stables) {
+            stablemap.put(stbname, new ArrayList<>());
+        }
+        //TDEngineHelperV2.getTables(st1, reglist, stablemap);
         ts1 = System.currentTimeMillis();
         if (param.getCheckParam().isTimeDebug())
             System.out.printf("tsc:%d\n", ts1);
