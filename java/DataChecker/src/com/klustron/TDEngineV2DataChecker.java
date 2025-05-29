@@ -431,12 +431,12 @@ public class TDEngineV2DataChecker {
         ts1 = System.currentTimeMillis();
         if (param.getCheckParam().isTimeDebug())
             System.out.printf("tsc:%d\n", ts1);
-        if (param.getCheckParam().isCheckDebug()) {
-            System.out.printf("regular tables:%d\n", reglist.size());
-            for (Map.Entry<String,List<String>> ent: stablemap.entrySet()) {
-                System.out.printf("sub tables in %s: %d\n", ent.getKey(), ent.getValue().size());
-            }
-        }
+        // if (param.getCheckParam().isCheckDebug()) {
+        //    System.out.printf("regular tables:%d\n", reglist.size());
+        //    for (Map.Entry<String,List<String>> ent: stablemap.entrySet()) {
+        //        System.out.printf("sub tables in %s: %d\n", ent.getKey(), ent.getValue().size());
+        //    }
+        // }
         // System.out.printf("reglist:%s\n", reglist.toString());
         // System.out.printf("stablemap:%s\n", stablemap.toString());
         reglist.addAll(stablemap.keySet());

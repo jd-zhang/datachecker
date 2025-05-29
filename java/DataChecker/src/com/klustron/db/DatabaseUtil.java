@@ -162,6 +162,8 @@ public class DatabaseUtil {
         try {
             long t1 = System.currentTimeMillis();
             rs = st.executeQuery(sql);
+            rs.setFetchDirection(ResultSet.FETCH_FORWARD);
+            rs.setFetchSize(10000);
             long t2 = System.currentTimeMillis();
             return new ResultSetWithTime(rs, t2-t1);
         } catch (Exception ex) {
