@@ -409,17 +409,28 @@ public class TDEngineV2DataChecker {
             name1 = "dest";
             name2 = "src";
         }
+        long ts1 = System.currentTimeMillis();
+        if (param.getCheckParam().isTimeDebug())
+            System.out.printf("tsa:%d\n", ts1);
         Connection conn1 = TDEngineHelperV2.getTDEngineConnection(
                                                                   td_conn_param.getHost(),
                                                                   td_conn_param.getPort(),
                                                                   td_conn_param.getUser(),
                                                                   td_conn_param.getPassword(),
                                                                   td_conn_param.getDb());
+
+
+        ts1 = System.currentTimeMillis();
+        if (param.getCheckParam().isTimeDebug())
+            System.out.printf("tsb:%d\n", ts1);
         Statement st1 = conn1.createStatement();
 
         List<String> reglist = new ArrayList<>();
         Map<String, List<String>> stablemap = new HashMap<>();
         TDEngineHelperV2.getTables(st1, reglist, stablemap);
+        ts1 = System.currentTimeMillis();
+        if (param.getCheckParam().isTimeDebug())
+            System.out.printf("tsc:%d\n", ts1);
         // System.out.printf("reglist:%s\n", reglist.toString());
         // System.out.printf("stablemap:%s\n", stablemap.toString());
         reglist.addAll(stablemap.keySet());
@@ -443,6 +454,9 @@ public class TDEngineV2DataChecker {
                                                               kl_conn_param.getPassword(),
                                                               kl_conn_param.getDb());
             Statement st2 = conn2.createStatement();
+            ts1 = System.currentTimeMillis();
+            if (param.getCheckParam().isTimeDebug())
+                System.out.printf("tsd:%d\n", ts1);
             long t1 = System.currentTimeMillis();
             System.out.printf("[%s] checking table %s ...\n",
                               TimeUtil.getCurrentTimeString(), tb);
@@ -453,6 +467,9 @@ public class TDEngineV2DataChecker {
             int cnt2 = DatabaseUtil.getRecordCountUsingSQL(st2, sql);
             System.out.printf("[%s][%s] records in source:%d, records in target:%d\n",
                               TimeUtil.getCurrentTimeString(), tb, cnt1, cnt2);
+            ts1 = System.currentTimeMillis();
+            if (param.getCheckParam().isTimeDebug())
+                System.out.printf("tse:%d\n", ts1);
             if (cnt1 < 0 || cnt2 < 0) {
                 DatabaseUtil.closeStatement(st2);
                 DatabaseUtil.closeConnection(conn2);
