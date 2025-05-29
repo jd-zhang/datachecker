@@ -434,7 +434,7 @@ public class TDEngineV2DataChecker {
         if (param.getCheckParam().isCheckDebug()) {
             System.out.printf("regular tables:%d\n", reglist.size());
             for (Map.Entry<String,List<String>> ent: stablemap.entrySet()) {
-                System.out.printf("sub tables in %d: %d\n", ent.getKey(), ent.getValue().size());
+                System.out.printf("sub tables in %s: %d\n", ent.getKey(), ent.getValue().size());
             }
         }
         // System.out.printf("reglist:%s\n", reglist.toString());
