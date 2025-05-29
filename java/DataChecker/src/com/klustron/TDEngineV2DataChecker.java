@@ -115,8 +115,10 @@ public class TDEngineV2DataChecker {
                                                    connparam2.getUser(), connparam2.getPassword(),
                                                    connparam2.getDb());
             try {
-                st1 = conn1.createStatement();
-                st2 = conn2.createStatement();
+                conn1.setReadOnly(true);
+                st1 = conn1.createStatement(ResultSet.TYPE_FORWARD_ONLY, ResultSet.CONCUR_READ_ONLY);
+                conn2.setReadOnly(true);
+                st2 = conn2.createStatement(ResultSet.TYPE_FORWARD_ONLY, ResultSet.CONCUR_READ_ONLY);
             } catch (SQLException ex) {
                 // No operation.
             }
