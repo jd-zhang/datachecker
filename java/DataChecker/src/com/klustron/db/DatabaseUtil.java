@@ -9,8 +9,10 @@ import java.sql.Statement;
 import java.text.DecimalFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 public class DatabaseUtil {
@@ -91,6 +93,7 @@ public class DatabaseUtil {
         return Arrays.asList(arr);
     }
 
+
     public static int[] getColumnTypeArray(ResultSet rs) {
         try {
             ResultSetMetaData rsmeta = rs.getMetaData();
@@ -103,6 +106,16 @@ public class DatabaseUtil {
         } catch (Exception ex) {
             return null;
         }
+    }
+
+    public static Map<String, Integer> getColumnTypeMap(ResultSet rs) {
+        String[] names = getColumnNameArray(rs);
+        int[] types = getColumnTypeArray(rs);
+        Map<String, Integer> typemap = new HashMap<>();
+        for (int i = 0; i < names.length; i++) {
+            typemap.put(names[i], types[i]);
+        }
+        return typemap;
     }
 
     public static List<Integer> getColumnTypeList(ResultSet rs) {
@@ -222,6 +235,8 @@ public class DatabaseUtil {
             }
         }
 
+
+
     public static double reducePrecision(double v, DecimalFormat df) {
         String str1 = df.format(v);
         return Double.parseDouble(str1);
@@ -264,4 +279,6 @@ public class DatabaseUtil {
             return null;
         }
     }
+
+
 }

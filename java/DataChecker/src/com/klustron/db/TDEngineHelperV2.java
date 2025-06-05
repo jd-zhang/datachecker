@@ -12,9 +12,11 @@ import java.sql.Types;
 import java.text.DecimalFormat;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
+import java.util.Set;
 
 import com.klustron.LimitArg;
 import com.klustron.TDEngineV2CheckParam;
@@ -60,7 +62,7 @@ public class TDEngineHelperV2 {
         return res;
     }
 
-    public static Map<String, String> getColumnTypeMap(Statement st,
+    public static Map<String, String> getColumnTypeNameMap(Statement st,
          String tbname) throws SQLException {
         String sql = String.format("describe %s", tbname);
         ResultSet rs = st.executeQuery(sql);
@@ -350,6 +352,109 @@ public class TDEngineHelperV2 {
         return true;
     }
 
+
+    public static boolean checkRecord_TDEngine_Klustron(ResultSet rs1, List<Object> rs2,
+                                                        int[] types, String[] colnames,
+                                                        int double_precision,
+                                                        boolean debug)
+                                                                throws SQLException {
+        for (int i = 1; i <= types.length; i++) {
+            int t = types[i-1];
+            switch(t) {
+                case Types.BIGINT:
+                case Types.INTEGER:
+                case Types.SMALLINT:
+                case Types.TINYINT:
+                    long iv1 = rs1.getLong(i);
+                    long iv2 = (Long)rs2.get(i-1);
+                    if (iv1 != iv2) {
+                        if (debug) {
+                            System.out.printf("diff colum name:%s, %s <-> %s\n",
+                                              colnames[i-1], Long.toString(iv1),
+                                              Long.toString(iv2));
+                        }
+                        return false;
+                    }
+                    break;
+                case Types.FLOAT:
+                    float fv1 = rs1.getFloat(i);
+                    float fv2 = (Float)rs2.get(i-1);
+                    if (!checkFloat(fv1, fv2, double_precision)) {
+                        if (debug) {
+                            System.out.printf("diff colum name:%s, %s <-> %s\n",
+                                              colnames[i-1], Float.toString(fv1),
+                                              Float.toString(fv2));
+                        }
+                        return false;
+                    }
+                    break;
+                case Types.DOUBLE:
+                    double dv1 = rs1.getDouble(i);
+                    double dv2 = (Double)rs2.get(i-1);
+                    if (!checkDouble(dv1,dv2,double_precision)) {
+                        if (debug) {
+                            System.out.printf("diff colum name:%s, %s <-> %s\n",
+                                              colnames[i-1], Double.toString(dv1),
+                                              Double.toString(dv2));
+                        }
+                        return false;
+                    }
+                    break;
+                case Types.BOOLEAN:
+                    boolean bv1 = rs1.getBoolean(i);
+                    boolean bv2 = (Boolean)rs2.get(i-1);
+                    if (bv1 != bv2) {
+                        if (debug) {
+                            System.out.printf("diff colum name:%s, %s <-> %s\n",
+                                              colnames[i-1], Boolean.toString(bv1),
+                                              Boolean.toString(bv2));
+                        }
+                        return false;
+                    }
+                    break;
+                case Types.TIMESTAMP:
+                    Timestamp tsv1 = rs1.getTimestamp(i);
+                    Timestamp tsv2 = (Timestamp)rs2.get(i-1);
+                    if (!SqlResultComparator.checkTimestamp(tsv1, tsv2)) {
+                        if (debug) {
+                            System.out.printf("diff colum name:%s, %s <-> %s\n",
+                                              colnames[i-1], tsv1.toString(),
+                                              tsv2.toString());
+                        }
+                        return false;
+                    }
+                    break;
+                case Types.NCHAR:
+                case Types.LONGNVARCHAR: // defensive
+                case Types.NVARCHAR: // defensive
+                    String nstrv1 = rs1.getNString(i);
+                    String nstrv2 = (String)rs2.get(i-1);
+                    if (!SqlResultComparator.checkString(nstrv1, nstrv2)) {
+                        if (debug) {
+                            System.out.printf("diff colum name:%s, %s <-> %s\n",
+                                              colnames[i-1], nstrv1, nstrv2);
+                        }
+                        return false;
+                    }
+                    break;
+                case Types.BINARY:
+                case Types.VARCHAR: // defensive
+                case Types.OTHER: // for json?
+                    String strv1 = rs1.getString(i);
+                    String strv2 = (String)rs2.get(i-1);
+                    if (!SqlResultComparator.checkString(strv1, strv2)) {
+                        if (debug) {
+                            System.out.printf("diff colum name:%s, %s <-> %s\n",
+                                              colnames[i-1], strv1, strv2);
+                        }
+                        return false;
+                    }
+                    break;
+            }
+        }
+        return true;
+    }
+
     // Stop at the first records different.
     // Notice the could be identical record in klustron side, because of cdc interrupt.
     // bparam is not used currently.
@@ -427,6 +532,148 @@ public class TDEngineHelperV2 {
         }
         return new CheckResult(same, info, checkcnt);
     }
+
+    public static Object getValueFromResultSet(ResultSet rs, String colname, int coltype, boolean isklustron)
+            throws SQLException {
+        switch(coltype) {
+            case Types.BIGINT:
+            case Types.INTEGER:
+            case Types.SMALLINT:
+            case Types.TINYINT:
+                return rs.getLong(colname);
+            case Types.FLOAT:
+                return rs.getFloat(colname);
+            case Types.DOUBLE:
+                return rs.getDouble(colname);
+            case Types.BOOLEAN:
+                return rs.getBoolean(colname);
+            case Types.TIMESTAMP:
+                return rs.getTimestamp(colname);
+            case Types.NCHAR:
+            case Types.LONGNVARCHAR: // defensive
+            case Types.NVARCHAR: // defensive
+                if (isklustron) {
+                    return rs.getString(colname);
+                } else {
+                    return rs.getNString(colname);
+                }
+            case Types.BINARY:
+            case Types.VARCHAR: // defensive
+            case Types.OTHER: // for json?
+                return rs.getString(colname);
+             default:
+                return null;
+            }
+        }
+
+        public static List<Object> getValueListFromResultSet(ResultSet rs, List<String> cols,
+                                                             Set<String> excludes,
+                                                             Map<String, Integer> typemap,
+                                                             boolean isklustron)
+        throws SQLException {
+            List<Object> reslist = new ArrayList<>();
+            for (String col: cols) {
+                if (excludes != null && excludes.contains(col)) {
+                    continue;
+                }
+                reslist.add(getValueFromResultSet(rs, col, typemap.get(col), isklustron));
+            }
+            return reslist;
+        }
+
+
+        public static Map<List<Object>, Map<Timestamp, List<Object>>> getResultAsMap(Statement st,
+                                                                                  String sql,
+                                                                                  List<String> cols,
+                                                                                  List<String> mapcols,
+                                                                                  List<String> excludes,
+                                                                                  LimitArg dupArg,
+                                                                                  String name,
+                                                                                  boolean isklustron)
+            throws SQLException {
+        ResultSet rs = DatabaseUtil.getResultSet(st, sql);
+        if (rs == null) {
+            return null;
+        }
+        Map<List<Object>, Map<Timestamp, List<Object>>> resmap = new HashMap<>();
+        String[] names = DatabaseUtil.getColumnNameArray(rs);
+        int[] types = DatabaseUtil.getColumnTypeArray(rs);
+        Set<String> exclset = new HashSet<>(excludes);
+        exclset.addAll(mapcols);
+        Map<String, Integer> typemap = new HashMap<>();
+        for (int i = 0; i < names.length; i++) {
+            typemap.put(names[i], types[i]);
+        }
+        while (rs.next()) {
+            List<Object> key = getValueListFromResultSet(rs, mapcols, null, typemap, isklustron);
+            Map<Timestamp, List<Object>> submap = resmap.get(key);
+            if (submap == null) {
+                submap = new HashMap<Timestamp, List<Object>>();
+                resmap.put(key, submap);
+            }
+            Timestamp subkey = rs.getTimestamp(1);
+            List<Object> subvalue = getValueListFromResultSet(rs, cols, exclset, typemap, isklustron);
+            if (submap.containsKey(subkey)) {
+                if (!dupArg.isEnough()) {
+                    System.out.printf("[%s] The record is duplicate: %s\n",
+                                  name, subvalue.toString());
+                }
+                dupArg.incrCurrent();
+            } else {
+                submap.put(subkey, subvalue);
+            }
+        }
+        DatabaseUtil.closeResultSet(rs);
+        return resmap;
+    }
+
+        // Stop at the first records different.
+        // Notice the could be identical record in klustron side, because of cdc interrupt.
+        // bparam is not used currently.
+        public static CheckResult check_TDEngine_Klustron(ResultSet rs1, String subtb, String name1,
+                                                          Map<Timestamp, List<Object>> records,
+                                                          String tbname, String name2,
+                                                          TDEngineV2CheckParam param) throws SQLException {
+            int[] coltypes = DatabaseUtil.getColumnTypeArray(rs1);
+            String[] colnames1 = DatabaseUtil.getColumnNameArray(rs1);
+            String info = "Records are same";
+            long checkcnt = 0;
+            boolean same = true;
+            boolean has1 = rs1.next();
+            // String fmt = String.format("0.%sE0", "#".repeat(param.getDoublePrecision() - 1));
+            //DecimalFormat df = new DecimalFormat(fmt);
+            //df.setRoundingMode(RoundingMode.HALF_UP);
+            if (false && param.isCheckDebug()) {
+                System.out.printf("[%s] start checking sub table\n", subtb);
+            }
+            while (has1) {
+                Timestamp ts1 = rs1.getTimestamp(1);
+                if (!records.containsKey(ts1)) {
+                    String recstr = SqlResultHelper.getRecordAsString(rs1, colnames1, false);
+                    info = String.format("[%s] record exists in %s, but not in %s:%s\n",
+                                         subtb, name1, name2, recstr);
+                    same = false;
+                    checkcnt++;
+                    break;
+                }
+                checkcnt++;
+                List<Object> rec2 = records.get(ts1);
+                same = checkRecord_TDEngine_Klustron(rs1, rec2, coltypes, colnames1,
+                                                     param.getDoublePrecision(), true);
+                if (!same) {
+                      String recstr1 = SqlResultHelper.getRecordAsString(rs1, colnames1, false);
+                      String recstr2 = rec2.toString();
+                      info = String.format("[%s] The record in %s is %s, but in %s is:%s \n",
+                                           subtb, name1, recstr1, name2, recstr2);
+                      break;
+                }
+                has1 = rs1.next();
+            }
+            if (false && param.isCheckDebug()) {
+                System.out.printf("[%s] end checking sub table\n", subtb);
+            }
+            return new CheckResult(same, info, checkcnt);
+        }
 
     public static int compareRecord_TDEngine_Klustron(ResultSet rs1, ResultSet rs2,
                                                         int[] types, DecimalFormat df)  throws SQLException {

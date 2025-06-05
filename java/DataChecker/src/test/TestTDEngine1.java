@@ -81,7 +81,7 @@ public class TestTDEngine1 {
         List<String> stables = TDEngineHelperV2.getSTableNames(st);
         for (String tb: stables) {
             System.out.printf("columnMap of %s\n", tb);
-            Map<String, String> colmap = TDEngineHelperV2.getColumnTypeMap(st, tb);
+            Map<String, String> colmap = TDEngineHelperV2.getColumnTypeNameMap(st, tb);
             for (Map.Entry<String, String> entry: colmap.entrySet()) {
                 System.out.printf("%s : %s\n", entry.getKey(), entry.getValue());
             }
@@ -104,7 +104,7 @@ public class TestTDEngine1 {
         List<String> stables = TDEngineHelperV2.getSTableNames(st);
         for (String tb: stables) {
             List<String> cols = TDEngineHelperV2.getColumnNamesList(st, tb);
-            Map<String, String> colmap = TDEngineHelperV2.getColumnTypeMap(st, tb);
+            Map<String, String> colmap = TDEngineHelperV2.getColumnTypeNameMap(st, tb);
             int i = 0;
             System.out.printf("table name:%s\n", tb);
             System.out.printf("colum list:%s\n", String.join(",", cols));

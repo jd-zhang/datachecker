@@ -5,6 +5,7 @@ import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedList;
@@ -317,6 +318,54 @@ public class TDEngineV2DataChecker {
         return ret;
     }
 
+    public static boolean check_STableStream_TDEngine_Klustron_Inmem(
+         ConnectParam cparam1, ConnectParam cparam2,
+         Statement st1, Statement st2, String stable_name,
+         String name1, String name2,
+        Map<String, List<String>> stablemap,
+        TDEngineV2ParserParam param,
+        Map<String, Integer> pcfgMap,
+        LimitArg reccntArg) throws SQLException, IOException, InterruptedException {
+        List<String> subtbs = TDEngineHelperV2.getSubTableNamesUsingPrefix(st1, stable_name);
+        List<String> tagcols = TDEngineHelperV2.getTagColumnNamesList(st1, stable_name);
+        List<String> cols = TDEngineHelperV2.getColumnNamesList(st1, stable_name);
+        TDEngineV2CheckParam chkparam = param.getCheckParam();
+        LimitArg dupArg = new LimitArg(param.getCheckParam().getTableDupMax());
+        String timewhere = getTimeWhere(cols, chkparam.getStartTime(), chkparam.getEndTime());
+        String klsql = null;
+        if (timewhere == null) {
+            klsql = String.format("select %s from %s", String.join(",", cols), stable_name);
+        } else {
+            klsql = String.format("select %s from %s where %s", String.join(",", cols), stable_name, timewhere);
+        }
+        Map<List<Object>, Map<Timestamp, List<Object>>> records = TDEngineHelperV2.getResultAsMap(st2,
+                 klsql, cols, tagcols, new ArrayList<String>(), dupArg, name2, true);
+        CheckResult res = null;
+        for (String subtb: subtbs) {
+            String sql = String.format("select %s from %s", String.join(",", tagcols), subtb);
+            if (chkparam.isSqlDebug()) {
+                System.out.printf("sql:%s\n", sql);
+            }
+            ResultSet tmprs = DatabaseUtil.getResultSet(st1, sql);
+            Map<String, Integer> typemap = DatabaseUtil.getColumnTypeMap(tmprs);
+            List<Object> tagkey = TDEngineHelperV2.getValueListFromResultSet(tmprs, tagcols, null, typemap, false);
+            tmprs.close();
+            String sql1 = null;
+            if (timewhere == null) {
+                sql1 = String.format("select * from %s", subtb);
+            } else {
+                sql1 = String.format("select * from %s where %s", subtb, timewhere);
+            }
+            ResultSet rs = DatabaseUtil.getResultSet(st1, sql1);
+            res =  TDEngineHelperV2.check_TDEngine_Klustron(rs, subtb, name1, records.get(tagkey), stable_name, name2, chkparam);
+            if (!res.isSame()) {
+                break;
+            }
+        }
+        System.out.println(res.getInfo());
+        return res.isSame();
+    }
+
     public static boolean check_RegTableStream_TDEngine_Klustron(Statement st1,
             Statement st2, String table_name,
             String name1, String name2,
@@ -453,6 +502,7 @@ public class TDEngineV2DataChecker {
         long tt1 = System.currentTimeMillis();
         // System.out.printf("check list:%s\n", reglist.toString());
         Map<String, Integer> pcfgMap = param.getCheckParam().getProcessConfigMap();
+        int inmemlimit = 50000000;
         for (String tb : reglist) {
             if (tb.equalsIgnoreCase(param.getCdcParam().getCdcTable())) {
                 continue;
@@ -491,10 +541,17 @@ public class TDEngineV2DataChecker {
             boolean res = true;
             LimitArg reccntArg = new LimitArg(cnt1, param.getCheckParam().isCheckDebug());
             if (stablemap.containsKey(tb)) {
-                res = check_STableStream_TDEngine_Klustron(td_conn_param, kl_conn_param,
+                if(cnt1 <= inmemlimit) {
+                    res = check_STableStream_TDEngine_Klustron_Inmem(td_conn_param, kl_conn_param,
                                                            st1, st2, tb, name1, name2,
                                                            stablemap, param, pcfgMap,
                                                            reccntArg);
+                } else {
+                    res = check_STableStream_TDEngine_Klustron(td_conn_param, kl_conn_param,
+                                                               st1, st2, tb, name1, name2,
+                                                               stablemap, param, pcfgMap,
+                                                               reccntArg);
+                }
             } else {
                 res = check_RegTableStream_TDEngine_Klustron(st1, st2, tb, name1,
                                                              name2,param, pcfgMap,
@@ -560,5 +617,4 @@ public class TDEngineV2DataChecker {
             System.exit(1);
         }
     }
-
 }
