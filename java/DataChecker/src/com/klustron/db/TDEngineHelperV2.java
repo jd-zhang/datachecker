@@ -659,7 +659,7 @@ public class TDEngineHelperV2 {
             }
             while (has1) {
                 Timestamp ts1 = rs1.getTimestamp(1);
-                if (!records.containsKey(ts1)) {
+                if (records == null || !records.containsKey(ts1)) {
                     String recstr = SqlResultHelper.getRecordAsString(rs1, colnames1, false);
                     info = String.format("[%s] record exists in %s, but not in %s:[%s]\n",
                                          subtb, name1, name2, recstr);
