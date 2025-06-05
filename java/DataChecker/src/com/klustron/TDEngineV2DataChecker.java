@@ -338,6 +338,9 @@ public class TDEngineV2DataChecker {
         } else {
             klsql = String.format("select %s from %s where %s", String.join(",", cols), stable_name, timewhere);
         }
+        if (chkparam.isSqlDebug()) {
+            System.out.printf("klustron sql:%s\n", klsql);
+        }
         Map<List<Object>, Map<Timestamp, List<Object>>> records = TDEngineHelperV2.getResultAsMap(st2,
                  klsql, cols, tagcols, new ArrayList<String>(), dupArg, name2, true);
         CheckResult res = null;
