@@ -11,6 +11,7 @@ import java.sql.Timestamp;
 import java.sql.Types;
 import java.text.DecimalFormat;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -562,8 +563,8 @@ public class TDEngineHelperV2 {
             case Types.OTHER: // for json?
                 return rs.getString(colname);
              default:
-                System.out.printf("Bad case, should not be here!\n");
-                return null;
+                System.out.printf("[%s] Bad case, should not be here!\n", colname);
+                throw new RuntimeException("bad column type");
             }
         }
 
@@ -598,6 +599,7 @@ public class TDEngineHelperV2 {
         }
         Map<List<Object>, Map<Timestamp, List<Object>>> resmap = new HashMap<>();
         String[] names = DatabaseUtil.getColumnNameArray(rs);
+        String[] typenames = DatabaseUtil.getColumnTypeNamesArray(rs);
         int[] types = DatabaseUtil.getColumnTypeArray(rs);
         Set<String> exclset = new HashSet<>(excludes);
         exclset.addAll(mapcols);
@@ -606,6 +608,7 @@ public class TDEngineHelperV2 {
             typemap.put(names[i], types[i]);
         }
         boolean hasprint = false;
+        System.out.printf("col types:%s\n", Arrays.toString(typenames));
         System.out.printf("column count:%d, tag column count:%d\n", cols.size(), mapcols.size());
         while (rs.next()) {
             List<Object> key = getValueListFromResultSet(rs, mapcols, null, typemap, isklustron);
