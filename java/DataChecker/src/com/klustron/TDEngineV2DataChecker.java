@@ -346,6 +346,9 @@ public class TDEngineV2DataChecker {
                  klsql, typemap, cols, tagcols, new ArrayList<String>(), dupArg, name2, true);
         CheckResult res = null;
         for (String subtb: subtbs) {
+            if (chkparam.isCheckDebug()) {
+                System.out.printf("checking sub table:%s\n", subtb);
+            }
             String sql = String.format("select %s from %s", String.join(",", tagcols), subtb);
             if (chkparam.isSqlDebug()) {
                 System.out.printf("sql:%s\n", sql);
