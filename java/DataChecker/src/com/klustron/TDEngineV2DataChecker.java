@@ -341,8 +341,9 @@ public class TDEngineV2DataChecker {
         if (chkparam.isSqlDebug()) {
             System.out.printf("klustron sql:%s\n", klsql);
         }
+        Map<String, Integer> typemap = TDEngineHelperV2.getColumnTypeMap(st1, stable_name);
         Map<List<Object>, Map<Timestamp, List<Object>>> records = TDEngineHelperV2.getResultAsMap(st2,
-                 klsql, cols, tagcols, new ArrayList<String>(), dupArg, name2, true);
+                 klsql, typemap, cols, tagcols, new ArrayList<String>(), dupArg, name2, true);
         CheckResult res = null;
         for (String subtb: subtbs) {
             String sql = String.format("select %s from %s", String.join(",", tagcols), subtb);
@@ -350,8 +351,8 @@ public class TDEngineV2DataChecker {
                 System.out.printf("sql:%s\n", sql);
             }
             ResultSet tmprs = DatabaseUtil.getResultSet(st1, sql);
-            Map<String, Integer> typemap = DatabaseUtil.getColumnTypeMap(tmprs);
-            List<Object> tagkey = TDEngineHelperV2.getValueListFromResultSet(tmprs, tagcols, null, typemap, false);
+            Map<String, Integer> tmptypemap = DatabaseUtil.getColumnTypeMap(tmprs);
+            List<Object> tagkey = TDEngineHelperV2.getValueListFromResultSet(tmprs, tagcols, null, tmptypemap, false);
             tmprs.close();
             String sql1 = null;
             if (timewhere == null) {

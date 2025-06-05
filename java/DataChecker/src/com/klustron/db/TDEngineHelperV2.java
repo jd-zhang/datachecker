@@ -11,7 +11,6 @@ import java.sql.Timestamp;
 import java.sql.Types;
 import java.text.DecimalFormat;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -71,6 +70,16 @@ public class TDEngineHelperV2 {
         while (rs.next()) {
             res.put(rs.getString(1), rs.getString(2));
         }
+        rs.close();
+        return res;
+    }
+
+    public static Map<String, Integer> getColumnTypeMap(Statement st,
+                                                           String tbname)
+        throws SQLException {
+        String sql = String.format("select * from %s limit 1", tbname);
+        ResultSet rs = st.executeQuery(sql);
+        Map<String, Integer> res = DatabaseUtil.getColumnTypeMap(rs);
         rs.close();
         return res;
     }
@@ -586,6 +595,7 @@ public class TDEngineHelperV2 {
 
         public static Map<List<Object>, Map<Timestamp, List<Object>>> getResultAsMap(Statement st,
                                                                                   String sql,
+                                                                                  Map<String, Integer> typemap,
                                                                                   List<String> cols,
                                                                                   List<String> mapcols,
                                                                                   List<String> excludes,
@@ -598,18 +608,9 @@ public class TDEngineHelperV2 {
             return null;
         }
         Map<List<Object>, Map<Timestamp, List<Object>>> resmap = new HashMap<>();
-        String[] names = DatabaseUtil.getColumnNameArray(rs);
-        String[] typenames = DatabaseUtil.getColumnTypeNamesArray(rs);
-        int[] types = DatabaseUtil.getColumnTypeArray(rs);
         Set<String> exclset = new HashSet<>(excludes);
         exclset.addAll(mapcols);
-        Map<String, Integer> typemap = new HashMap<>();
-        for (int i = 0; i < names.length; i++) {
-            typemap.put(names[i], types[i]);
-        }
         boolean hasprint = false;
-        System.out.printf("col types:%s\n", Arrays.toString(typenames));
-        System.out.printf("column count:%d, tag column count:%d\n", cols.size(), mapcols.size());
         while (rs.next()) {
             List<Object> key = getValueListFromResultSet(rs, mapcols, null, typemap, isklustron);
             Map<Timestamp, List<Object>> submap = resmap.get(key);
