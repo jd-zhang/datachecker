@@ -481,7 +481,7 @@ public class TDEngineHelperV2 {
             if (prevts2 != null && SqlResultComparator.checkTimestamp(ts2, prevts2)) {
                 if (!dupArg.isEnough()) {
                     String recstr = SqlResultHelper.getRecordAsString(rs2, colnames2, false);
-                    System.out.printf("[%s] The record is duplicate in %s: %s\n",
+                    System.out.printf("[%s] The record is duplicate in %s: [%s]\n",
                                   subtb, name2, recstr);
                 }
                 dupArg.incrCurrent();
@@ -495,7 +495,7 @@ public class TDEngineHelperV2 {
             if (!same) {
                   String recstr1 = SqlResultHelper.getRecordAsString(rs1, colnames1, false);
                   String recstr2 = SqlResultHelper.getRecordAsString(rs2, colnames2, false);
-                  info = String.format("[%s] The record in %s is %s, but in %s is:%s \n",
+                  info = String.format("[%s] The record in %s is %s, but in %s is:[%s] \n",
                                        subtb, name1, recstr1, name2, recstr2);
                   break;
             }
@@ -504,7 +504,7 @@ public class TDEngineHelperV2 {
         }
         if (has1 && !has2) {
             String recstr = SqlResultHelper.getRecordAsString(rs1, colnames1, false);
-            info = String.format("[%s] record exists in %s, but not in %s:%s\n",
+            info = String.format("[%s] record exists in %s, but not in %s:[%s]\n",
                                  subtb, name1, name2, recstr);
             same = false;
             checkcnt++;
@@ -514,7 +514,7 @@ public class TDEngineHelperV2 {
             if (prevts2 != null && SqlResultComparator.checkTimestamp(ts2, prevts2)) {
                 if (!dupArg.isEnough()) {
                     String recstr = SqlResultHelper.getRecordAsString(rs2, colnames2, false);
-                    System.out.printf("[%s] The record is duplicate in %s: %s\n",
+                    System.out.printf("[%s] The record is duplicate in %s: [%s]\n",
                                   subtb, name2, recstr);
                 }
                 dupArg.incrCurrent();
@@ -522,7 +522,7 @@ public class TDEngineHelperV2 {
                 continue;
             }
             String recstr = SqlResultHelper.getRecordAsString(rs2, colnames2, false);
-            info = String.format("[%s] record exists in %s, but not in %s:%s\n",
+            info = String.format("[%s] record exists in %s, but not in %s:[%s]\n",
                                  subtb, name2, name1, recstr);
             same = false;
             break;
@@ -650,7 +650,7 @@ public class TDEngineHelperV2 {
                 Timestamp ts1 = rs1.getTimestamp(1);
                 if (!records.containsKey(ts1)) {
                     String recstr = SqlResultHelper.getRecordAsString(rs1, colnames1, false);
-                    info = String.format("[%s] record exists in %s, but not in %s:%s\n",
+                    info = String.format("[%s] record exists in %s, but not in %s:[%s]\n",
                                          subtb, name1, name2, recstr);
                     same = false;
                     checkcnt++;
@@ -663,7 +663,7 @@ public class TDEngineHelperV2 {
                 if (!same) {
                       String recstr1 = SqlResultHelper.getRecordAsString(rs1, colnames1, false);
                       String recstr2 = rec2.toString();
-                      info = String.format("[%s] The record in %s is %s, but in %s is:%s \n",
+                      info = String.format("[%s] The record in %s is [%s], but in %s is:%s \n",
                                            subtb, name1, recstr1, name2, recstr2);
                       break;
                 }
@@ -773,7 +773,7 @@ public class TDEngineHelperV2 {
             if (prev2 != null && ts2.equals(prev2)) {
                 if (!dupArg.isEnough()) {
                     String recstr = SqlResultHelper.getRecordAsString(rs2, colnames2, false);
-                    System.out.printf("[%s] The record is duplicate in %s: %s\n",
+                    System.out.printf("[%s] The record is duplicate in %s: [%s]\n",
                                   tbname1, name2, recstr);
                 }
                 dupArg.incrCurrent();
@@ -784,13 +784,13 @@ public class TDEngineHelperV2 {
             int cmp = compareRecord_TDEngine_Klustron(rs1, rs2, coltypes, df);
             if (cmp < 0) {
                 String recstr = SqlResultHelper.getRecordAsString(rs1, colnames1, false);
-                System.out.printf("[%s] record exists in %s, but not in %s:%s\n",
+                System.out.printf("[%s] record exists in %s, but not in %s:[%s]\n",
                                   tbname1, name1, name2, recstr);
                 has1 = rs1.next();
                 diffArg.incrCurrent();
             } else if (cmp > 0) {
                 String recstr = SqlResultHelper.getRecordAsString(rs2, colnames2, false);
-                System.out.printf("[%s] record exists in %s, but not in %s:%s\n",
+                System.out.printf("[%s] record exists in %s, but not in %s:[%s]\n",
                                   tbname1, name2, name1, recstr);
                 has1 = rs2.next();
                 diffArg.incrCurrent();
@@ -801,7 +801,7 @@ public class TDEngineHelperV2 {
         }
         while (!diffArg.isEnough() && has1) {
             String recstr = SqlResultHelper.getRecordAsString(rs1, colnames1, false);
-            System.out.printf("[%s] record exists in %s, but not in %s:%s\n",
+            System.out.printf("[%s] record exists in %s, but not in %s:[%s]\n",
                               tbname1, name1, name2, recstr);
             has1 = rs1.next();
             diffArg.incrCurrent();
@@ -811,7 +811,7 @@ public class TDEngineHelperV2 {
             if (prev2 != null && ts2.equals(prev2)) {
                 if (!dupArg.isEnough()) {
                     String recstr = SqlResultHelper.getRecordAsString(rs2, colnames2, false);
-                    System.out.printf("[%s] The record is duplicate in %s: %s\n",
+                    System.out.printf("[%s] The record is duplicate in %s: [%s]\n",
                                   tbname1, name2, recstr);
                 }
                 dupArg.incrCurrent();
@@ -820,7 +820,7 @@ public class TDEngineHelperV2 {
             }
             prev2 = ts2;
             String recstr = SqlResultHelper.getRecordAsString(rs2, colnames2, false);
-            System.out.printf("[%s] record exists in %s, but not in %s:%s\n",
+            System.out.printf("[%s] record exists in %s, but not in %s:[%s]\n",
                               tbname1, name2, name1, recstr);
             has1 = rs2.next();
             diffArg.incrCurrent();
