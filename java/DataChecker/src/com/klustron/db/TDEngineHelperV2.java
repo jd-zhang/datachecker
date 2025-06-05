@@ -562,6 +562,7 @@ public class TDEngineHelperV2 {
             case Types.OTHER: // for json?
                 return rs.getString(colname);
              default:
+                System.out.printf("Bad case, should not be here!\n");
                 return null;
             }
         }
