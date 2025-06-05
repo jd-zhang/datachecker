@@ -604,6 +604,8 @@ public class TDEngineHelperV2 {
         for (int i = 0; i < names.length; i++) {
             typemap.put(names[i], types[i]);
         }
+        boolean hasprint = false;
+        System.out.printf("column count:%d, tag column count:%d\n", cols.size(), mapcols.size());
         while (rs.next()) {
             List<Object> key = getValueListFromResultSet(rs, mapcols, null, typemap, isklustron);
             Map<Timestamp, List<Object>> submap = resmap.get(key);
@@ -613,6 +615,10 @@ public class TDEngineHelperV2 {
             }
             Timestamp subkey = rs.getTimestamp(1);
             List<Object> subvalue = getValueListFromResultSet(rs, cols, exclset, typemap, isklustron);
+            if(!hasprint) {
+                System.out.printf("value size:%d\n", subvalue.size());
+                hasprint = true;
+            }
             if (submap.containsKey(subkey)) {
                 if (!dupArg.isEnough()) {
                     System.out.printf("[%s] The record is duplicate: %s\n",
