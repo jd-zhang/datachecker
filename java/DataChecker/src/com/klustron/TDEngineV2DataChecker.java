@@ -514,9 +514,9 @@ public class TDEngineV2DataChecker {
             Map<String, Integer> tmptypemap = DatabaseUtil.getColumnTypeMap(tmprs);
             List<Object> tagkey = TDEngineHelperV2.getValueListFromResultSet(tmprs,
                                       tagcols, null, tmptypemap, false);
-            if (chkparam.isCheckDebug()) {
-                System.out.printf("checking sub table:%s, tagkey:%s\n", subtb, tagkey.toString());
-            }
+//            if (chkparam.isCheckDebug()) {
+//                System.out.printf("checking sub table:%s, tagkey:%s\n", subtb, tagkey.toString());
+//            }
             tmprs.close();
             String sql1 = null;
             if (timewhere == null) {
