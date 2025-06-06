@@ -1,5 +1,7 @@
 package com.klustron.db;
 
+import java.io.File;
+import java.io.PrintStream;
 import java.math.RoundingMode;
 import java.sql.Connection;
 import java.sql.DriverManager;
@@ -611,10 +613,17 @@ public class TDEngineHelperV2 {
         Set<String> exclset = new HashSet<>(excludes);
         exclset.addAll(mapcols);
         boolean hasprint = false;
+        PrintStream ps = null;
+        try {
+            ps = new PrintStream(new File("./verbose_out"));
+        } catch(Exception ex) {
+            throw new RuntimeException(ex);
+        }
         while (rs.next()) {
             List<Object> key = getValueListFromResultSet(rs, mapcols, null, typemap, isklustron);
             Map<Timestamp, List<Object>> submap = resmap.get(key);
             if (submap == null) {
+                ps.printf("adding key: %s\n", key.toString());
                 submap = new HashMap<Timestamp, List<Object>>();
                 resmap.put(key, submap);
             }
@@ -634,6 +643,7 @@ public class TDEngineHelperV2 {
                 submap.put(subkey, subvalue);
             }
         }
+        ps.close();
         DatabaseUtil.closeResultSet(rs);
         return resmap;
     }
