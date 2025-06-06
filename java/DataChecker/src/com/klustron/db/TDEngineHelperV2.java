@@ -1,7 +1,5 @@
 package com.klustron.db;
 
-import java.io.File;
-import java.io.PrintStream;
 import java.math.RoundingMode;
 import java.sql.Connection;
 import java.sql.DriverManager;
@@ -612,27 +610,27 @@ public class TDEngineHelperV2 {
         Map<List<Object>, Map<Timestamp, List<Object>>> resmap = new HashMap<>();
         Set<String> exclset = new HashSet<>(excludes);
         exclset.addAll(mapcols);
-        boolean hasprint = false;
-        PrintStream ps = null;
-        try {
-            ps = new PrintStream(new File("./verbose_out"));
-        } catch(Exception ex) {
-            throw new RuntimeException(ex);
-        }
+        //boolean hasprint = false;
+        //PrintStream ps = null;
+        //try {
+        //    ps = new PrintStream(new File("./verbose_out"));
+        //} catch(Exception ex) {
+        //    throw new RuntimeException(ex);
+        //}
         while (rs.next()) {
             List<Object> key = getValueListFromResultSet(rs, mapcols, null, typemap, isklustron);
             Map<Timestamp, List<Object>> submap = resmap.get(key);
             if (submap == null) {
-                ps.printf("adding key: %s\n", key.toString());
+                //ps.printf("adding key: %s\n", key.toString());
                 submap = new HashMap<Timestamp, List<Object>>();
                 resmap.put(key, submap);
             }
             Timestamp subkey = rs.getTimestamp(1);
             List<Object> subvalue = getValueListFromResultSet(rs, cols, exclset, typemap, isklustron);
-            if(!hasprint) {
-                System.out.printf("value size:%d\n", subvalue.size());
-                hasprint = true;
-            }
+            //if(!hasprint) {
+            //    System.out.printf("value size:%d\n", subvalue.size());
+            //    hasprint = true;
+            //}
             if (submap.containsKey(subkey)) {
                 if (!dupArg.isEnough()) {
                     System.out.printf("[%s] The record is duplicate: %s\n",
@@ -643,7 +641,7 @@ public class TDEngineHelperV2 {
                 submap.put(subkey, subvalue);
             }
         }
-        ps.close();
+        //ps.close();
         DatabaseUtil.closeResultSet(rs);
         return resmap;
     }

@@ -514,7 +514,7 @@ public class TDEngineV2DataChecker {
         long tt1 = System.currentTimeMillis();
         // System.out.printf("check list:%s\n", reglist.toString());
         Map<String, Integer> pcfgMap = param.getCheckParam().getProcessConfigMap();
-        int inmemlimit = 50000000;
+        int inmemlimit = argmap.getInt("inmem_limit");
         for (String tb : reglist) {
             if (tb.equalsIgnoreCase(param.getCdcParam().getCdcTable())) {
                 continue;
@@ -614,6 +614,8 @@ public class TDEngineV2DataChecker {
         ConnectParam.setArgumentParser(parser, "dest", "192.168.0.15", 19422, "abc", "abc", "device_shenzhen");
         parser.addArgument("--src").help("source").choices("tdengine", "klustron").required(true);
         parser.addArgument("--dest").help("destination").choices("tdengine", "klustron").required(true);
+        parser.addArgument("--src").help("source").choices("tdengine", "klustron").required(true);
+        parser.addArgument("--inmem_limit").help("The limit for inmem comparison").type(Integer.class).setDefault(10000000);
         TDEngineV2CheckParam.setArgumentParser(parser);
         Namespace res = parser.parseArgs(args);
         return res;
