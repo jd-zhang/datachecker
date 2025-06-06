@@ -15,6 +15,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Map.Entry;
 import java.util.Properties;
 import java.util.Set;
 
@@ -687,6 +688,14 @@ public class TDEngineHelperV2 {
                       break;
                 }
                 has1 = rs1.next();
+                records.remove(ts1);
+            }
+            if (records.size() > 0) {
+                Entry<Timestamp, List<Object>> first = records.entrySet().iterator().next();
+                String recstr2 = first.getValue().toString();
+                info = String.format("[%s] record exists in %s, but not in %s:[%s]\n",
+                                     subtb, name2, name1, recstr2);
+                same = false;
             }
             if (false && param.isCheckDebug()) {
                 System.out.printf("[%s] end checking sub table\n", subtb);
