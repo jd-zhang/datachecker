@@ -345,6 +345,12 @@ public class TDEngineV2DataChecker {
         Map<List<Object>, Map<Timestamp, List<Object>>> records = TDEngineHelperV2.getResultAsMap(st2,
                  klsql, typemap, cols, tagcols, new ArrayList<String>(), dupArg, name2, true);
         CheckResult res = null;
+        LongPair timepair = new LongPair();
+        ProgressBar pbar = null;
+        if (pcfgMap.containsKey(stable_name)) {
+            pbar = new ProgressBar(stable_name, pcfgMap.get(stable_name) , reccntArg, timepair);
+            pbar.startProcessBar();
+        }
         for (String subtb: subtbs) {
             String sql = String.format("select %s from %s", String.join(",", tagcols), subtb);
             if (chkparam.isSqlDebug()) {
@@ -369,10 +375,16 @@ public class TDEngineV2DataChecker {
                 sql1 = String.format("select * from %s where %s", subtb, timewhere);
             }
             ResultSet rs = DatabaseUtil.getResultSet(st1, sql1);
-            res =  TDEngineHelperV2.check_TDEngine_Klustron(rs, subtb, name1, records.get(tagkey), stable_name, name2, chkparam);
+            res =  TDEngineHelperV2.check_TDEngine_Klustron(rs, subtb, name1,
+                                                            records.get(tagkey), stable_name, name2, chkparam);
+            reccntArg.incrCurrentSync(res.getNum());
             if (!res.isSame()) {
                 break;
             }
+        }
+        if (pbar != null) {
+            reccntArg.setEnough(true);
+            pbar.stopProcessBar();
         }
         System.out.println(res.getInfo());
         return res.isSame();
