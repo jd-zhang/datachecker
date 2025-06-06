@@ -318,6 +318,123 @@ public class TDEngineV2DataChecker {
         return ret;
     }
 
+    public static class SubTableCheckInmemThread_TDEngineKlustron extends Thread {
+        // For String[], it is [subtb, sql1, table_name, sql2]
+        private SubTableCheckThreadArg arg;
+        private TDEngineV2ParserParam param = null;
+        LimitArg dupArg = null, reccntArg = null;
+        private CheckResult retres = null;
+        private boolean useStream = false;
+        private String name1 = null, name2 = null;
+        private ConnectParam connparam1 = null;
+        private Connection conn1 = null;
+        private Statement st1 = null;
+        private LongPair timepair;
+        private Map<Timestamp, List<Object>> records;
+
+        public SubTableCheckInmemThread_TDEngineKlustron(
+                TDEngineV2ParserParam param,
+                LimitArg reccntArg,
+                SubTableCheckThreadArg thrarg,
+                CheckResult retres,
+                String n1,
+                String n2,
+                ConnectParam cparam1,
+                Map<Timestamp, List<Object>> records,
+                LongPair pair,
+                boolean usestream
+                ) {
+            super();
+            this.arg = thrarg;
+            this.param = param;
+            this.reccntArg = reccntArg;
+            this.retres = retres;
+            this.name1 = n1;
+            this.name2 = n2;
+            this.connparam1 = cparam1;
+            this.records = records;
+            this.timepair = pair;
+            this.useStream = usestream;
+            conn1 = TDEngineHelperV2.getTDEngineConnection(connparam1.getHost(), connparam1.getPort(),
+                                                           connparam1.getUser(), connparam1.getPassword(),
+                                                           connparam1.getDb());
+            try {
+                conn1.setReadOnly(true);
+                st1 = conn1.createStatement(ResultSet.TYPE_FORWARD_ONLY, ResultSet.CONCUR_READ_ONLY);
+            } catch (SQLException ex) {
+                // No operation.
+            }
+        }
+
+        @Override
+        public void run() {
+            TDEngineV2CheckParam chkparam = param.getCheckParam();
+            ResultSet rs1 = null;
+            try {
+                while (true) {
+                    if (chkparam.isCheckDebug() && arg.shouldStop) {
+                        break;
+                    }
+                    String[] items = arg.getJob();
+                    if (items == null) {
+                        if (arg.eof()) {
+                            break;
+                        } else {
+                            ThreadUtil.sleep(200);
+                            continue;
+                        }
+                    }
+                    String subtb = items[0];
+                    String sql1 = items[1];
+                    String tbname = items[2];
+                    if (chkparam.isSqlDebug()) {
+                        System.out.printf("checking sub table %s\n", subtb);
+                        System.out.printf("sql1:%s\n", sql1);
+                    }
+                    ResultSetWithTime res1 = null;
+                    if (useStream) {
+                        res1 = DatabaseUtil.getResultSetStreamWithTime(st1, sql1);
+                    } else {
+                        res1 = DatabaseUtil.getResultSetWithTime(st1, sql1);
+                    }
+                    if (res1 != null) {
+                        rs1 = res1.getResultSet();
+                        timepair.incrFirstSync(res1.getMillis());
+                    }
+                    CheckResult res = TDEngineHelperV2.check_TDEngine_Klustron(rs1,
+                                                                               subtb,
+                                                                               name1,
+                                                                               records,
+                                                                               tbname,
+                                                                               name2,
+                                                                               chkparam);
+                    reccntArg.incrCurrentSync(res.getNum());
+                    if (!res.isSame()) {
+                        System.out.printf("[%s] %s",
+                                          TimeUtil.getCurrentTimeString(), res.getInfo());
+                        retres.setSame(res.isSame());
+                        if (chkparam.isCheckDebug()) {
+                            arg.shouldStop = true;
+                        }
+                        //retres.setInfo(res.getInfo());
+                        //break;
+                    }
+                    if (useStream) {
+                        DatabaseUtil.closeStatement(rs1.getStatement());
+                    }
+                    DatabaseUtil.closeResultSet(rs1);
+                    rs1 = null;
+                }
+            } catch (SQLException ex) {
+                // Nothing to do currently.
+            } finally {
+                DatabaseUtil.closeResultSet(rs1);
+                DatabaseUtil.closeStatement(st1);
+                DatabaseUtil.closeConnection(conn1);
+            }
+        }
+    }
+
     public static boolean check_STableStream_TDEngine_Klustron_Inmem(
          ConnectParam cparam1, ConnectParam cparam2,
          Statement st1, Statement st2, String stable_name,
@@ -379,6 +496,7 @@ public class TDEngineV2DataChecker {
                                                             records.get(tagkey), stable_name, name2, chkparam);
             reccntArg.incrCurrentSync(res.getNum());
             if (!res.isSame()) {
+                System.out.println(res.getInfo());
                 break;
             }
         }
@@ -386,7 +504,6 @@ public class TDEngineV2DataChecker {
             reccntArg.setEnough(true);
             pbar.stopProcessBar();
         }
-        System.out.println(res.getInfo());
         return res.isSame();
     }
 
@@ -485,20 +602,12 @@ public class TDEngineV2DataChecker {
             name1 = "dest";
             name2 = "src";
         }
-        long ts1 = System.currentTimeMillis();
-        if (param.getCheckParam().isTimeDebug())
-            System.out.printf("tsa:%d\n", ts1);
         Connection conn1 = TDEngineHelperV2.getTDEngineConnection(
                                                                   td_conn_param.getHost(),
                                                                   td_conn_param.getPort(),
                                                                   td_conn_param.getUser(),
                                                                   td_conn_param.getPassword(),
                                                                   td_conn_param.getDb());
-
-
-        ts1 = System.currentTimeMillis();
-        if (param.getCheckParam().isTimeDebug())
-            System.out.printf("tsb:%d\n", ts1);
         Statement st1 = conn1.createStatement();
 
         List<String> reglist = new ArrayList<>();
@@ -508,9 +617,6 @@ public class TDEngineV2DataChecker {
             stablemap.put(stbname, new ArrayList<>());
         }
         //TDEngineHelperV2.getTables(st1, reglist, stablemap);
-        ts1 = System.currentTimeMillis();
-        if (param.getCheckParam().isTimeDebug())
-            System.out.printf("tsc:%d\n", ts1);
         // if (param.getCheckParam().isCheckDebug()) {
         //    System.out.printf("regular tables:%d\n", reglist.size());
         //    for (Map.Entry<String,List<String>> ent: stablemap.entrySet()) {
@@ -541,9 +647,6 @@ public class TDEngineV2DataChecker {
                                                               kl_conn_param.getPassword(),
                                                               kl_conn_param.getDb());
             Statement st2 = conn2.createStatement();
-            ts1 = System.currentTimeMillis();
-            if (param.getCheckParam().isTimeDebug())
-                System.out.printf("tsd:%d\n", ts1);
             long t1 = System.currentTimeMillis();
             System.out.printf("[%s] checking table %s ...\n",
                               TimeUtil.getCurrentTimeString(), tb);
@@ -554,9 +657,6 @@ public class TDEngineV2DataChecker {
             int cnt2 = DatabaseUtil.getRecordCountUsingSQL(st2, sql);
             System.out.printf("[%s][%s] records in source:%d, records in target:%d\n",
                               TimeUtil.getCurrentTimeString(), tb, cnt1, cnt2);
-            ts1 = System.currentTimeMillis();
-            if (param.getCheckParam().isTimeDebug())
-                System.out.printf("tse:%d\n", ts1);
             if (cnt1 < 0 || cnt2 < 0) {
                 DatabaseUtil.closeStatement(st2);
                 DatabaseUtil.closeConnection(conn2);
