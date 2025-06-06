@@ -773,7 +773,7 @@ public class TDEngineV2DataChecker {
             int cnt2 = DatabaseUtil.getRecordCountUsingSQL(st2, sql);
             System.out.printf("[%s][%s] records in source:%d, records in target:%d\n",
                               TimeUtil.getCurrentTimeString(), tb, cnt1, cnt2);
-            if (cnt1 < 0 || cnt2 < 0) {
+            if (cnt1 <= 0 || cnt2 <= 0) {
                 DatabaseUtil.closeStatement(st2);
                 DatabaseUtil.closeConnection(conn2);
                 continue;
