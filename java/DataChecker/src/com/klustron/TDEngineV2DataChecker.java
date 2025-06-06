@@ -614,7 +614,6 @@ public class TDEngineV2DataChecker {
         ConnectParam.setArgumentParser(parser, "dest", "192.168.0.15", 19422, "abc", "abc", "device_shenzhen");
         parser.addArgument("--src").help("source").choices("tdengine", "klustron").required(true);
         parser.addArgument("--dest").help("destination").choices("tdengine", "klustron").required(true);
-        parser.addArgument("--src").help("source").choices("tdengine", "klustron").required(true);
         parser.addArgument("--inmem_limit").help("The limit for inmem comparison").type(Integer.class).setDefault(10000000);
         TDEngineV2CheckParam.setArgumentParser(parser);
         Namespace res = parser.parseArgs(args);
