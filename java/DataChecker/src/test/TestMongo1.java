@@ -43,8 +43,7 @@ public class TestMongo1 {
     // pop data
     // tb{0..3}, every table has 100 recrods
     public static void test2() {
-        String uri = "mongodb://kunlun:Kunlun1#@192.168.0.16:27017";
-        MongoClient client = MongoClients.create(uri);
+        MongoClient client = MongoDBHelper.getMongoClient("192.168.0.129", 27022, null, null);
         MongoDatabase olddb = client.getDatabase("cdcdb");
         olddb.drop();
         MongoDatabase db = client.getDatabase("cdcdb");
@@ -103,8 +102,7 @@ public class TestMongo1 {
     }
 
     public static void test4(int start) {
-        String uri = "mongodb://kunlun:Kunlun1#@192.168.0.16:27017";
-        MongoClient client = MongoClients.create(uri);
+        MongoClient client = MongoDBHelper.getMongoClient("192.168.0.129", 27022, null, null);
         MongoDatabase db = client.getDatabase("cdcdb");
         long t1 = System.currentTimeMillis();
         String[] types = new String[] {"type1", "type2", "type3"};
@@ -140,8 +138,8 @@ public class TestMongo1 {
 
     public static void main(String[] args) throws Exception {
         // test1();
-        // test2();
+        test2();
        // test3();
-        test4(25000);
+        //test4(25000);
     }
 }

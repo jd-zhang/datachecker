@@ -13,6 +13,7 @@ public class CommonCheckParam {
     private boolean checkdebug;
     private boolean sqldebug;
     private boolean timedebug;
+    private boolean onlytables;
 
     private int batch_count;
     private int batch_interval;
@@ -29,6 +30,7 @@ public class CommonCheckParam {
     private String progressCfg;
 
     public CommonCheckParam() {
+        this.onlytables = false;
         this.cdcdebug = false;
         this.checkdebug = true;
         this.sqldebug = false;
@@ -44,6 +46,7 @@ public class CommonCheckParam {
     }
 
     public CommonCheckParam(
+            boolean onlytables,
             boolean cdcdebug,
             boolean checkdebug,
             boolean sqldebug,
@@ -57,6 +60,7 @@ public class CommonCheckParam {
             String filter,
             String progress) {
         super();
+        this.onlytables = onlytables;
         this.cdcdebug = cdcdebug;
         this.checkdebug = checkdebug;
         this.sqldebug = sqldebug;
@@ -69,6 +73,14 @@ public class CommonCheckParam {
         this.threadCount = thread_cnt;
         this.table_filter = filter;
         this.progressCfg = progress;
+    }
+
+    public boolean onlyTalbes() {
+        return this.onlytables;
+    }
+
+    public void setOnlyTables(boolean v) {
+        this.onlytables = v;
     }
 
     public boolean isCdcDebug() {
@@ -209,6 +221,7 @@ public class CommonCheckParam {
     }
 
     public static CommonCheckParam fromNamespace(Namespace argmap) {
+        boolean onlytables = argmap.getBoolean("onlytables");
         boolean cdcdebug = argmap.getBoolean("cdcdebug");
         boolean checkdebug = argmap.getBoolean("checkdebug");
         boolean sqldebug = argmap.getBoolean("sqldebug");
@@ -221,12 +234,13 @@ public class CommonCheckParam {
         int threads = argmap.getInt("threads");
         String filter = argmap.getString("table_filter");
         String progresscfg = argmap.getString("progress_cfg");
-        return new CommonCheckParam(cdcdebug, checkdebug, sqldebug, tmdebug,
+        return new CommonCheckParam(onlytables, cdcdebug, checkdebug, sqldebug, tmdebug,
             batch_cnt, batch_sleep, table_diff, total_diff, double_precision,
             threads, filter, progresscfg);
     }
 
     public static void setArgumentParser(ArgumentParser parser) {
+        parser.addArgument("--onlytables").help("only compare table list in both databases.").action(storeTrue());
         parser.addArgument("--debug").help("whether to turn on all debug").action(storeTrue());
         parser.addArgument("--cdcdebug").help("whether to turn on cdc operation debug").action(storeTrue());
         parser.addArgument("--checkdebug").help("whether to turn on check operation debug").action(storeTrue());

@@ -16,7 +16,8 @@ public class TDEngineV2CheckParam extends CommonCheckParam {
         this.table_dup_max = 1;
     }
 
-    public TDEngineV2CheckParam(boolean cdcdebug,
+    public TDEngineV2CheckParam(boolean onlytables,
+                                boolean cdcdebug,
                                 boolean checkdebug,
                                 boolean sqldebug,
                                 boolean timedebug,
@@ -31,7 +32,7 @@ public class TDEngineV2CheckParam extends CommonCheckParam {
                                 String start_time,
                                 String end_time,
                                 int dup_max) {
-        super(cdcdebug, checkdebug, sqldebug, timedebug, batch_count,
+        super(onlytables, cdcdebug, checkdebug, sqldebug, timedebug, batch_count,
               batch_interval, table_diff_max, total_diff_max,
               double_precision, thread_cnt, filter, processcfg);
         this.start_time = start_time;
@@ -64,6 +65,7 @@ public class TDEngineV2CheckParam extends CommonCheckParam {
     }
 
     public static TDEngineV2CheckParam fromNamespace(Namespace argmap) {
+        boolean onlytables = argmap.getBoolean("onlytables");
         boolean cdcdebug = argmap.getBoolean("cdcdebug");
         boolean checkdebug = argmap.getBoolean("checkdebug");
         boolean sqldebug = argmap.getBoolean("sqldebug");
@@ -79,7 +81,7 @@ public class TDEngineV2CheckParam extends CommonCheckParam {
         int threads = argmap.getInt("threads");
         String filter = argmap.getString("table_filter");
         String processcfg = argmap.getString("progress_cfg");
-        return new TDEngineV2CheckParam(cdcdebug, checkdebug, sqldebug, timedebug,
+        return new TDEngineV2CheckParam(onlytables, cdcdebug, checkdebug, sqldebug, timedebug,
                                         batch_cnt, batch_sleep,
                                         table_diff, total_diff, double_precision,
                                         threads, filter, processcfg,

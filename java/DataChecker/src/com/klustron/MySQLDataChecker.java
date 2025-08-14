@@ -6,7 +6,10 @@ import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.regex.Pattern;
 
 import com.klustron.db.CheckResult;
@@ -374,6 +377,46 @@ public class MySQLDataChecker {
         return ret;
     }
 
+    public static void checkTableList(CommonParserParam param) throws Exception {
+        ConnectParam src = param.getSrcParam();
+        ConnectParam dst = param.getDestParam();
+        Connection conn1 = MysqlHelper.getMySQLConnection(src.getHost(),
+            src.getPort(), src.getUser(), src.getPassword(), src.getDb());
+        Connection conn2 = MysqlHelper.getMySQLConnection(dst.getHost(),
+            dst.getPort(), dst.getUser(), dst.getPassword(), dst.getDb());
+        Statement st1 = conn1.createStatement();
+        Statement st2 = conn2.createStatement();
+        List<String> tables1 = MysqlHelper.getTableNames(st1);
+        Set<String> set1 = new TreeSet<>(tables1);
+        List<String> tables2 = MysqlHelper.getTableNames(st2);
+        Set<String> set2 = new TreeSet<>(tables2);
+        List<String> only1 = new ArrayList<>();
+        for (String n:set1) {
+            if (!set2.contains(n)) {
+                only1.add(n);
+            }
+        }
+        List<String> only2 = new ArrayList<>();
+        for (String n:set2) {
+            if (!set1.contains(n)) {
+                only2.add(n);
+            }
+        }
+        if (only1.size() > 0) {
+            System.out.printf("tables only in src:%s\n", only1.toString());
+        }
+        if (only2.size() > 0) {
+            System.out.printf("tables only in dst:%s\n", only2.toString());
+        }
+        if (only1.isEmpty() && only2.isEmpty()) {
+            System.out.printf("table lists are same\n");
+        }
+        DatabaseUtil.closeStatement(st1);
+        DatabaseUtil.closeStatement(st2);
+        DatabaseUtil.closeConnection(conn1);
+        DatabaseUtil.closeConnection(conn2);
+    }
+
     // Using stream is much faster than without using stream.
     public static boolean diffTablesNoCDC(Namespace argmap) throws Exception {
         Connection conn1 = MysqlHelper.getMySQLConnection(
@@ -465,12 +508,26 @@ public class MySQLDataChecker {
         return res;
     }
 
+    public static void wrapper(Namespace res) {
+        try {
+            CommonParserParam param = CommonParserParam.fromNamespace(res);
+            if (param.getCheckParam().onlyTalbes()) {
+                checkTableList(param);
+            } else {
+                checkTablesNoCDC(res);
+            }
+
+        } catch (Exception ex) {
+            ex.printStackTrace();
+        }
+    }
+
     public static void main(String[] args)  {
         try {
             Namespace res = parseArgs("MySQLDataChecker", args);
             // System.out.println(res);
             //diffTablesNoCDC(res);
-            checkTablesNoCDC(res);
+            wrapper(res);
         } catch(HelpScreenException he) {
             // No op
         } catch (Exception e) {
