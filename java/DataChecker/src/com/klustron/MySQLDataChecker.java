@@ -402,11 +402,12 @@ public class MySQLDataChecker {
                 only2.add(n);
             }
         }
+        System.out.printf("%d tables in src, %d tables in dst\n", set1.size(), set2.size());
         if (only1.size() > 0) {
-            System.out.printf("tables only in src:%s\n", only1.toString());
+            System.out.printf("%d table(s) only in src:%s\n", only1.size(), only1.toString());
         }
         if (only2.size() > 0) {
-            System.out.printf("tables only in dst:%s\n", only2.toString());
+            System.out.printf("%d table(s) only in dst:%s\n", only2.size(), only2.toString());
         }
         if (only1.isEmpty() && only2.isEmpty()) {
             System.out.printf("table lists are same\n");
