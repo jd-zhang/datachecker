@@ -257,7 +257,7 @@ public class CommonCheckParam {
     }
 
     public static void main(String[] args) {
-        Map<String, Integer> pmap = getProcessConfigMap("meter_en:5,meter_tj:15#meter_ey:4,meter_eu:10,meter_en:7,meter_eq");
+        Map<String, Integer> pmap = getProcessConfigMap(":2,meter_en:5,meter_tj:15#meter_ey:4,meter_eu:10,meter_en:7,meter_eq");
         System.out.println(pmap.toString());
     }
 }

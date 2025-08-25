@@ -7,16 +7,22 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.regex.Pattern;
 
 import com.klustron.db.CheckResult;
 import com.klustron.db.DatabaseUtil;
+import com.klustron.db.DatabaseUtil.ResultSetWithTime;
 import com.klustron.db.KlustronHelper;
 import com.klustron.db.MysqlHelper;
 import com.klustron.db.SqlResultComparator;
+import com.klustron.db.ThreadUtil;
+import com.klustron.db.TimeUtil;
 
 import net.sourceforge.argparse4j.ArgumentParsers;
 import net.sourceforge.argparse4j.helper.HelpScreenException;
@@ -163,6 +169,233 @@ public class MySQLDataChecker {
         return res;
     }
 
+    public static class SubTableCheckThreadArg {
+        LinkedList<Object[]> joblist;
+        boolean eof;
+        boolean shouldStop;
+
+        public SubTableCheckThreadArg(LinkedList<Object[]> lst) {
+            this.joblist = lst;
+            this.eof = false;
+            shouldStop = false;
+        }
+
+        public synchronized void setEOF(boolean bv) {
+            this.eof = bv;
+        }
+
+        public synchronized boolean eof() {
+            return joblist.isEmpty() && eof;
+        }
+
+        public synchronized void addJob(String[] job) {
+            joblist.addLast(job);
+        }
+
+        public synchronized Object[] getJob() {
+            if(joblist.isEmpty()) {
+                return null;
+            } else {
+                return joblist.pollFirst();
+            }
+        }
+    }
+
+    public static class SubTableCheckThread_MySQLKlustron extends Thread {
+        // For String[], it is [subtb, sql1, table_name, sql2]
+        private SubTableCheckThreadArg arg;
+        private CommonParserParam param = null;
+        private LimitArg reccntArg = null;
+        private CheckResult retres = null;
+        private ConnectParam connparam1 = null, connparam2 = null;
+        private Connection conn1 = null, conn2 = null;
+        private Statement st1 = null, st2 = null;
+        private LongPair timepair;
+        private String source;
+
+        public SubTableCheckThread_MySQLKlustron(
+                CommonParserParam param,
+                LimitArg reccntArg,
+                SubTableCheckThreadArg thrarg,
+                CheckResult retres,
+                ConnectParam cparam1,
+                ConnectParam cparam2,
+                LongPair pair,
+                String src
+                ) {
+            super();
+            this.arg = thrarg;
+            this.param = param;
+            this.reccntArg = reccntArg;
+            this.retres = retres;
+            this.connparam1 = cparam1;
+            this.connparam2 = cparam2;
+            this.timepair = pair;
+            this.source = src;
+            conn1 = MysqlHelper.getMySQLConnection(connparam1.getHost(), connparam1.getPort(),
+                                                           connparam1.getUser(), connparam1.getPassword(),
+                                                           connparam1.getDb());
+
+            conn2 = MysqlHelper.getMySQLConnection(connparam2.getHost(), connparam2.getPort(),
+                                                   connparam2.getUser(), connparam2.getPassword(),
+                                                   connparam2.getDb());
+            try {
+                conn1.setReadOnly(true);
+                st1 = conn1.createStatement(ResultSet.TYPE_FORWARD_ONLY, ResultSet.CONCUR_READ_ONLY);
+                conn2.setReadOnly(true);
+                st2 = conn2.createStatement(ResultSet.TYPE_FORWARD_ONLY, ResultSet.CONCUR_READ_ONLY);
+            } catch (SQLException ex) {
+                // No operation.
+            }
+        }
+
+        @Override
+        public void run() {
+            CommonCheckParam chkparam = param.getCheckParam();
+            ResultSet rs1 = null;
+            ResultSet rs2 = null;
+            try {
+                while (true) {
+                    if (chkparam.isCheckDebug() && arg.shouldStop) {
+                        break;
+                    }
+                    Object[] items = arg.getJob();
+                    if (items == null) {
+                        if (arg.eof()) {
+                            break;
+                        } else {
+                            ThreadUtil.sleep(200);
+                            continue;
+                        }
+                    }
+                    String tb = (String)items[0];
+                    long reccnt = (Long)items[1];
+                    List<String> columns = MysqlHelper.getColumnNames(st1, tb);
+                    List<String> primaries = null, uniqs = null;
+                    if (source.equalsIgnoreCase("mysql") || source.equalsIgnoreCase("proxysql")) {
+                        primaries = MysqlHelper.getPrimaryKeyList(st1, tb);
+                        uniqs = MysqlHelper.getUniqueKeyList(st1, tb);
+                    } else if (source.equalsIgnoreCase("klustron")) {
+                        primaries = KlustronHelper.getPrimaryKeyList(st1, tb);
+                        uniqs = KlustronHelper.getUniqueKeyList(st1, tb);
+                    } else {
+                        throw new RuntimeException(String.format("bad source:%s", source));
+                    }
+                    String cols = String.join(",", columns);
+                    String orderby = cols;
+                    if (primaries.size() > 0) {
+                        orderby = String.join(",", primaries);
+                    } else if (uniqs.size() > 0) {
+                        orderby = String.join(",", uniqs);
+                    }
+                    if (chkparam.isSqlDebug()) {
+                        System.out.printf("checking table %s\n", tb);
+                    }
+                    String sql = String.format("select %s from %s order by %s",
+                                               cols, tb, orderby);
+                    ResultSetWithTime res1 = null, res2 = null;
+                    res1 = DatabaseUtil.getResultSetStreamWithTime(st1, sql);
+                    res2 = DatabaseUtil.getResultSetStreamWithTime(st2, sql);
+                    if (res1 != null) {
+                        rs1 = res1.getResultSet();
+                        timepair.incrFirstSync(res1.getMillis());
+                    }
+                    if (res2 != null) {
+                        rs2 = res2.getResultSet();
+                        timepair.incrSecondSync(res2.getMillis());
+                    }
+                    CheckResult res = SqlResultComparator.check_MySQL_Klustron(rs1,
+                                                                               rs2,
+                                                                               chkparam);
+                    reccntArg.incrCurrentSync(reccnt);
+                    if (!res.isSame()) {
+                        System.out.printf("[%s] %s",
+                                          TimeUtil.getCurrentTimeString(), res.getInfo());
+                        retres.setSame(res.isSame());
+                        if (chkparam.isCheckDebug()) {
+                            arg.shouldStop = true;
+                        }
+                    }
+                    DatabaseUtil.closeStatement(rs1.getStatement());
+                    DatabaseUtil.closeResultSet(rs1);
+                    rs1 = null;
+                    DatabaseUtil.closeStatement(rs2.getStatement());
+                    DatabaseUtil.closeResultSet(rs2);
+                    rs2 = null;
+                }
+            } catch (SQLException ex) {
+                // Nothing to do currently.
+            } finally {
+                DatabaseUtil.closeResultSet(rs1);
+                DatabaseUtil.closeResultSet(rs2);
+                DatabaseUtil.closeStatement(st1);
+                DatabaseUtil.closeStatement(st2);
+                DatabaseUtil.closeConnection(conn1);
+                DatabaseUtil.closeConnection(conn2);
+            }
+        }
+    }
+
+    // This use stream to read records, it is much faster.
+    // it takes 225 seconds to compare 64 million records.
+    public static boolean check_MySQL_Klustron_MT(
+        CommonParserParam param,
+        Map<String, Long> cntmap,
+        Map<String, Integer> pcfgMap,
+        String src,
+        LimitArg reccntArg)
+            throws SQLException, IOException, InterruptedException {
+        ConnectParam cparam1 = param.getSrcParam();
+        ConnectParam cparam2 = param.getDestParam();
+        boolean ret = true;
+        CommonCheckParam chkparam = param.getCheckParam();
+        int threads = chkparam.getThreadCount();
+        LinkedList<Object[]> subque = new LinkedList<Object[]>();
+        SubTableCheckThreadArg subarg = new SubTableCheckThreadArg(subque);
+        Thread[] thrs = new Thread[threads];
+        CheckResult[] chkresarr = new CheckResult[threads];
+        LongPair timepair = new LongPair();
+        ProgressBar pbar = null;
+        pbar = new ProgressBar("", pcfgMap.get("") , reccntArg, timepair);
+        pbar.startProcessBar();
+        for (int i = 0; i < threads; i++) {
+            CheckResult res = new CheckResult();
+            thrs[i] = new SubTableCheckThread_MySQLKlustron(
+                              param, reccntArg, subarg, res,
+                              cparam1, cparam2, timepair, src);
+            chkresarr[i] = res;
+            thrs[i].start();
+        }
+        Set<String> tbs = cntmap.keySet();
+        for (String tb: tbs) {
+            if(chkparam.isCheckDebug() && subarg.shouldStop) {
+                break;
+            }
+
+            Object[] items = new Object[2];
+            items[0] = tb;
+            items[1] = cntmap.get(tb);
+            subque.addLast(items);
+        }
+        subarg.setEOF(true);
+
+        for (int i = 0; i < threads; i++) {
+            ThreadUtil.joinThread(thrs[i]);
+            if (!chkresarr[i].isSame()) {
+                ret = false;
+            }
+        }
+        if (pbar != null) {
+            reccntArg.setEnough(true);
+            pbar.stopProcessBar();
+        }
+        if (param.getCheckParam().isCheckDebug()) {
+            System.out.printf("src query time:%d, dest query time:%d\n",
+                              timepair.getFirst(), timepair.getSecond());
+        }
+        return ret;
+    }
+
     // This use stream to read records, it is much faster.
     // it takes 225 seconds to compare 64 million records.
     public static CheckResult checkTableStream(Statement st1, Statement st2,
@@ -210,6 +443,8 @@ public class MySQLDataChecker {
         }
         return res;
     }
+
+
 
     // This use stream to read records, it is much faster.
     // it takes 225 seconds to compare 64 million records.
@@ -296,6 +531,62 @@ public class MySQLDataChecker {
             long t2 = System.currentTimeMillis();
             System.out.printf("[%s] taking %d milliseconds\n", tb, (t2-t1));
         }
+        st1.close();
+        st2.close();
+        conn1.close();
+        conn2.close();
+        return ret;
+    }
+
+    // Using stream is much faster than without using stream.
+    public static boolean checkTablesNoCDCMT(Namespace argmap) throws Exception {
+        CommonParserParam param = CommonParserParam.fromNamespace(argmap);
+        Connection conn1 = MysqlHelper.getMySQLConnection(
+               argmap.getString("src_host"), argmap.getInt("src_port"),
+               argmap.getString("src_user"), argmap.getString("src_pass"),
+               argmap.getString("src_db"));
+        Connection conn2 = MysqlHelper.getMySQLConnection(
+               argmap.getString("dest_host"), argmap.getInt("dest_port"),
+               argmap.getString("dest_user"), argmap.getString("dest_pass"),
+               argmap.getString("dest_db"));
+        Statement st1 = conn1.createStatement();
+        Statement st2 = conn2.createStatement();
+        List<String> tables = MysqlHelper.getTableNames(st1);
+        Map<String, Long> cntmap = new HashMap<>();
+        String src = argmap.getString("src");
+        //List<String> tables = new ArrayList<>();
+        //tables.add("supp_order_info_interface");
+        boolean ret = true;
+        long tt1 = System.currentTimeMillis();
+        long tnum1 = 0, tnum2 = 0;
+        String regex = argmap.getString("table_filter");
+        Pattern pattern = Pattern.compile(regex, Pattern.UNICODE_CASE | Pattern.CASE_INSENSITIVE);
+        for (String tb : tables) {
+            if (tb.equalsIgnoreCase(argmap.getString("cdctable"))) {
+                continue;
+            }
+            if (!pattern.matcher(tb).matches()) {
+                continue;
+            }
+            int cnt1 = DatabaseUtil.getRecordCount(st1, tb);
+            int cnt2 = DatabaseUtil.getRecordCount(st2, tb);
+            if (param.getCheckParam().isCheckDebug() || cnt1 < 0 || cnt2 < 0) {
+                System.out.printf("[%s] records in source:%d, records in target:%d\n", tb, cnt1, cnt2);
+            }
+            if (cnt1 <= 0 || cnt2 <= 0) {
+                continue;
+            } else {
+                tnum1 += cnt1;
+                tnum2 += cnt2;
+                cntmap.put(tb, (long)cnt1);
+            }
+        }
+        Map<String, Integer> pcfgMap = param.getCheckParam().getProcessConfigMap();
+        LimitArg reccntArg = new LimitArg(tnum1, param.getCheckParam().isCheckDebug());
+        ret = check_MySQL_Klustron_MT(param, cntmap, pcfgMap, src, reccntArg);
+        long tt2 = System.currentTimeMillis();
+        System.out.printf("total time: %d seconds\n", (tt2-tt1)/1000);
+        System.out.printf("total records checked in source:%d, total records checked in dest:%d\n", tnum1, tnum2);
         st1.close();
         st2.close();
         conn1.close();
@@ -515,7 +806,7 @@ public class MySQLDataChecker {
             if (param.getCheckParam().onlyTalbes()) {
                 checkTableList(param);
             } else {
-                checkTablesNoCDC(res);
+                checkTablesNoCDCMT(res);
             }
 
         } catch (Exception ex) {
