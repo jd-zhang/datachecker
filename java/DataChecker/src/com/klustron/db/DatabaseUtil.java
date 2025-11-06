@@ -53,7 +53,7 @@ public class DatabaseUtil {
             rs.close();
             return res;
         } catch (Exception ex) {
-            System.out.println(ex.toString());
+            System.out.printf("fail to get record count for table %s : %s\n", table, ex.toString());
         }
         return -1;
     }

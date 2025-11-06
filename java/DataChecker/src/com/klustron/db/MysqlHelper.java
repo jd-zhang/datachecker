@@ -231,6 +231,18 @@ public class MysqlHelper {
         return resmap;
     }
 
-
+    public static int getRecordCount(Statement st, String table) throws SQLException {
+        try {
+            ResultSet rs = st.executeQuery(String.format("select count(*) from `%s`",
+                                                         table));
+            rs.next();
+            int res = rs.getInt(1);
+            rs.close();
+            return res;
+        } catch (Exception ex) {
+            System.out.printf("fail to get record count for table %s : %s\n", table, ex.toString());
+        }
+        return -1;
+    }
 
 }
