@@ -23,7 +23,7 @@ public class KlustronHelper {
                                                    String user,
                                                    String password,
                                                    String dbname) {
-           return PostgresqlHelper.getPostgresConnection(host, port,
+           return PostgresqlHelper.getConnection(host, port,
                                                          user, password, dbname);
         }
 

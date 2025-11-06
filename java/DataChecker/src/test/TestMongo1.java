@@ -11,16 +11,14 @@ import com.klustron.db.MysqlHelper;
 import com.mongodb.client.FindIterable;
 import com.mongodb.client.ListCollectionNamesIterable;
 import com.mongodb.client.MongoClient;
-import com.mongodb.client.MongoClients;
 import com.mongodb.client.MongoCollection;
 import com.mongodb.client.MongoCursor;
 import com.mongodb.client.MongoDatabase;
 
 public class TestMongo1 {
 
-    public static void test1() {
-        String uri = "mongodb://kunlun:Kunlun1#@192.168.0.16:27017";
-        MongoClient client = MongoClients.create(uri);
+    public static void test1(String host, int port, String user, String pass) {
+        MongoClient client = MongoDBHelper.getMongoClient(host, port, user, pass);
         MongoDatabase db = client.getDatabase("local");
         ListCollectionNamesIterable names = db.listCollectionNames();
         for (String n:names) {
@@ -42,8 +40,8 @@ public class TestMongo1 {
 
     // pop data
     // tb{0..3}, every table has 100 recrods
-    public static void test2() {
-        MongoClient client = MongoDBHelper.getMongoClient("192.168.0.129", 27022, null, null);
+    public static void test2(String host, int port, String user, String pass) {
+        MongoClient client = MongoDBHelper.getMongoClient(host, port, user, pass);
         MongoDatabase olddb = client.getDatabase("cdcdb");
         olddb.drop();
         MongoDatabase db = client.getDatabase("cdcdb");
@@ -83,8 +81,8 @@ public class TestMongo1 {
         client.close();
     }
 
-    public static void test3() throws Exception {
-        MongoClient client = MongoDBHelper.getMongoClient("192.168.0.16", 27017, null, null);
+    public static void test3(String host, int port, String user, String pass) throws Exception {
+        MongoClient client = MongoDBHelper.getMongoClient(host, port, user, pass);
         MongoDatabase mdb = client.getDatabase("cdcdb");
         String tbname = "tb0";
         MongoCollection<Document> table = mdb.getCollection(tbname);
@@ -101,8 +99,8 @@ public class TestMongo1 {
         client.close();
     }
 
-    public static void test4(int start) {
-        MongoClient client = MongoDBHelper.getMongoClient("192.168.0.129", 27022, null, null);
+    public static void test4(String host, int port, String user, String pass, int start) {
+        MongoClient client = MongoDBHelper.getMongoClient(host, port, user, pass);
         MongoDatabase db = client.getDatabase("cdcdb");
         long t1 = System.currentTimeMillis();
         String[] types = new String[] {"type1", "type2", "type3"};
@@ -137,9 +135,8 @@ public class TestMongo1 {
     }
 
     public static void main(String[] args) throws Exception {
-        // test1();
-        test2();
-       // test3();
-        //test4(25000);
+        //test2("192.168.0.16", 27017, null, null);
+        test2("192.168.0.105",27017,"abc","abc");
+
     }
 }

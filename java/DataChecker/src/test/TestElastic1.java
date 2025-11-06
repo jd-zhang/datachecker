@@ -156,7 +156,9 @@ public class TestElastic1 {
 
     public static void main(String[] args) throws Exception {
         //test1();
-        test1("192.168.0.17", 9200, "kunlun2");
+        //test1("192.168.0.17", 9200, "kunlun2");
+        //test1("192.168.0.16", 9200, "kunlun");
+        test3("192.168.0.16", 9200, "kunlun");
         //test1("kunlun");
         //test2("kunlun2");
        // test3("kunlun2");
