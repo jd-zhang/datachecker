@@ -1,9 +1,12 @@
 package com.klustron;
 
+import static net.sourceforge.argparse4j.impl.Arguments.storeTrue;
+
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.Statement;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -76,6 +79,7 @@ public class GetAllTypes {
     public static void getAllTypes(Namespace argmap) throws Exception {
         String dbtype = argmap.getString("dbtype");
         String regex = argmap.getString("table_filter");
+        boolean showdetail = argmap.getBoolean("detail");
         Pattern pattern = Pattern.compile(regex, Pattern.UNICODE_CASE | Pattern.CASE_INSENSITIVE);
         Connection con = null;
         Statement st = null;
@@ -88,13 +92,16 @@ public class GetAllTypes {
         Set<String> fset = new HashSet<String>();
         for (String tb : names) {
             String[] ftypes = getColumTypes(dbtype, st, tb);
+            if (showdetail) {
+                System.out.printf("%s: %s\n", tb, Arrays.toString(ftypes));
+            }
             for (String f : ftypes) {
                 fset.add(f);
             }
         }
         st.close();
         con.close();
-        System.out.printf("types:%s\n", fset.toString());
+        System.out.printf("all types:%s\n", fset.toString());
     }
 
     public static Namespace parseArgs(String prog, String[] args) throws ArgumentParserException{
@@ -105,6 +112,7 @@ public class GetAllTypes {
         parser.addArgument("--dbtype").help("source").choices("mysql",
             "postgresql","sqlserver", "oracle").required(true);
         parser.addArgument("--table_filter").help("tables for check, use regular expression").setDefault(".*");
+        parser.addArgument("--detail").help("whether to display for each table").action(storeTrue());
         Namespace res = parser.parseArgs(args);
         return res;
     }
