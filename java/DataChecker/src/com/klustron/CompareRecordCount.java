@@ -114,7 +114,7 @@ public class CompareRecordCount {
         for (String tb:names) {
             int srcCnt = srcMap.getOrDefault(tb, -1);
             int dstCnt = dstMap.getOrDefault(tb, -1);
-            System.out.printf("%s  src:%d, dest:%s\n", tb, srcCnt, dstCnt);
+            System.out.printf("%s  src:%d dest:%s\n", tb, srcCnt, dstCnt);
         }
         srcSt.close();
         dstSt.close();
