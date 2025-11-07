@@ -23,7 +23,7 @@ import net.sourceforge.argparse4j.inf.Namespace;
 
 public class GetAllTypes {
 
-    public static List<String> getColumNames(String dbtype, Statement st, String table) throws Exception {
+    public static String[] getColumTypes(String dbtype, Statement st, String table) throws Exception {
         String sql = String.format("select * from %s where 1=0", table);
         if (dbtype.equals("mysql")) {
             sql = String.format("select * from `%s` where 1=0", table);
@@ -33,7 +33,7 @@ public class GetAllTypes {
             sql = String.format("select * from \"%s\" where 1=0", table);
         }
         ResultSet rs = st.executeQuery(sql);
-        List<String> names = DatabaseUtil.getColumnNameList(rs);
+        String[] names = DatabaseUtil.getColumnTypeNamesArray(rs);
         rs.close();
         return names;
     }
@@ -87,7 +87,7 @@ public class GetAllTypes {
         names = (List<String>)srcList.get(2);
         Set<String> fset = new HashSet<String>();
         for (String tb : names) {
-            List<String> ftypes = getColumNames(dbtype, st, tb);
+            String[] ftypes = getColumTypes(dbtype, st, tb);
             for (String f : ftypes) {
                 fset.add(f);
             }
