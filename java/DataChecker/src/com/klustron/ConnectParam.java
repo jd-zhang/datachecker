@@ -55,11 +55,18 @@ public class ConnectParam {
             parser.addArgument("--src_db").help("source database name").setDefault(dbname);
         } else if (type.equalsIgnoreCase("dest")) {
             parser.addArgument("--dest_host").help("destination host/ip").setDefault(host);
-            parser.addArgument("--dest_port").help("destination port(MySQL protocol)")
+            parser.addArgument("--dest_port").help("destination port")
                 .type(Integer.class).setDefault(port);
             parser.addArgument("--dest_user").help("destination user").setDefault(user);
             parser.addArgument("--dest_pass").help("destination password").setDefault(pass);
             parser.addArgument("--dest_db").help("klustron database name").setDefault(dbname);
+        } else if (type.equalsIgnoreCase("")) {
+            parser.addArgument("--host").help("host/ip").setDefault(host);
+            parser.addArgument("--port").help("port")
+                .type(Integer.class).setDefault(port);
+            parser.addArgument("--user").help("user").setDefault(user);
+            parser.addArgument("--pass").help("password").setDefault(pass);
+            parser.addArgument("--db").help("database name").setDefault(dbname);
         }
     }
 
@@ -75,7 +82,13 @@ public class ConnectParam {
                                     argmap.getString("dest_user"), argmap.getString("dest_pass"),
                                     argmap.getString("dest_db")
                     );
-        } else {
+        } else if (type.equalsIgnoreCase("")) {
+            return new ConnectParam(
+                                    argmap.getString("host"), argmap.getInt("port"),
+                                    argmap.getString("user"), argmap.getString("pass"),
+                                    argmap.getString("db")
+                    );
+        }else {
             return null;
         }
     }
