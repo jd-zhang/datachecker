@@ -6,10 +6,9 @@ import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.Statement;
 import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.HashSet;
+import java.util.HashMap;
 import java.util.List;
-import java.util.Set;
+import java.util.Map;
 import java.util.regex.Pattern;
 
 import com.klustron.db.DatabaseUtil;
@@ -26,7 +25,7 @@ import net.sourceforge.argparse4j.inf.Namespace;
 
 public class GetAllTypes {
 
-    public static String[] getColumTypes(String dbtype, Statement st, String table) throws Exception {
+    public static Map<String, Integer> getColumTypes(String dbtype, Statement st, String table) throws Exception {
         String sql = String.format("select * from %s where 1=0", table);
         if (dbtype.equals("mysql")) {
             sql = String.format("select * from `%s` where 1=0", table);
@@ -36,9 +35,9 @@ public class GetAllTypes {
             sql = String.format("select * from \"%s\" where 1=0", table);
         }
         ResultSet rs = st.executeQuery(sql);
-        String[] names = DatabaseUtil.getColumnTypeNamesArray(rs);
+        Map<String, Integer> tmap = DatabaseUtil.getColumnTypeMap(rs);
         rs.close();
-        return names;
+        return tmap;
     }
 
     public static List<Object> getHandleAndTables(String dbtype, ConnectParam cp) throws Exception {
@@ -89,19 +88,17 @@ public class GetAllTypes {
         con = (Connection) srcList.get(0);
         st = (Statement) srcList.get(1);
         names = (List<String>)srcList.get(2);
-        Set<String> fset = new HashSet<String>();
+        Map<String, Integer> typemap = new HashMap<>();
         for (String tb : names) {
-            String[] ftypes = getColumTypes(dbtype, st, tb);
+            Map<String, Integer> tmap = getColumTypes(dbtype, st, tb);
             if (showdetail) {
-                System.out.printf("%s: %s\n", tb, Arrays.toString(ftypes));
+                System.out.printf("%s: %s\n", tb, tmap.toString());
             }
-            for (String f : ftypes) {
-                fset.add(f);
-            }
+            typemap.putAll(tmap);
         }
         st.close();
         con.close();
-        System.out.printf("all types:%s\n", fset.toString());
+        System.out.printf("all types:%s\n", typemap.toString());
     }
 
     public static Namespace parseArgs(String prog, String[] args) throws ArgumentParserException{
