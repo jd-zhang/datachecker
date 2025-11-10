@@ -108,6 +108,16 @@ public class DatabaseUtil {
         }
     }
 
+    public static Map<String, Integer> getColumnTypeNameMap(ResultSet rs) {
+        String[] names = getColumnTypeNamesArray(rs);
+        int[] types = getColumnTypeArray(rs);
+        Map<String, Integer> typemap = new HashMap<>();
+        for (int i = 0; i < names.length; i++) {
+            typemap.put(names[i], types[i]);
+        }
+        return typemap;
+    }
+
     public static Map<String, Integer> getColumnTypeMap(ResultSet rs) {
         String[] names = getColumnNameArray(rs);
         int[] types = getColumnTypeArray(rs);

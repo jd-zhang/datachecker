@@ -35,7 +35,7 @@ public class GetAllTypes {
             sql = String.format("select * from \"%s\" where 1=0", table);
         }
         ResultSet rs = st.executeQuery(sql);
-        Map<String, Integer> tmap = DatabaseUtil.getColumnTypeMap(rs);
+        Map<String, Integer> tmap = DatabaseUtil.getColumnTypeNameMap(rs);
         rs.close();
         return tmap;
     }
