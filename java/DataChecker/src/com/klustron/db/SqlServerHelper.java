@@ -2,6 +2,7 @@ package com.klustron.db;
 
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
@@ -19,11 +20,16 @@ public class SqlServerHelper {
     }
 
     public static Connection getConnection(String host, int port, String user,
-                                           String pass,String db) throws Exception {
+                                           String pass,String db) {
            String url = String.format("jdbc:sqlserver://%s:%d;databaseName=%s;user=%s;password=%s;encrypt=false",
                                       host, port, db, user, pass);
-           Connection conn = DriverManager.getConnection(url);
-           return conn;
+           try {
+               Connection conn = DriverManager.getConnection(url);
+               return conn;
+           } catch (Exception ex) {
+               ex.printStackTrace();
+               return null;
+           }
        }
 
     public static List<String> getTableNames(Statement st) throws SQLException {
@@ -35,6 +41,21 @@ public class SqlServerHelper {
         }
         rs.close();
         return res;
+    }
+
+    public static ResultSet getResultSetStream(Statement st, String table_name, String cols,
+                                               String orderby) throws SQLException {
+        if (orderby == null) {
+            orderby = cols;
+        }
+        String sql = String.format("select %s from \"%s\" order by %s",
+                                   cols, table_name, orderby);
+        Connection conn = st.getConnection();
+        PreparedStatement ps = conn.prepareStatement(sql, ResultSet.TYPE_FORWARD_ONLY,
+                                                     ResultSet.CONCUR_READ_ONLY);
+        ps.setFetchSize(300);
+        ResultSet rs = ps.executeQuery();
+        return rs;
     }
 
     public static int getRecordCount(Statement st, String table) throws SQLException {

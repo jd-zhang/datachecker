@@ -2,6 +2,7 @@ package com.klustron.db;
 
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
@@ -43,6 +44,21 @@ public class PostgresqlHelper {
         }
         rs.close();
         return res;
+    }
+
+    public static ResultSet getResultSetStream(Statement st, String table_name, String cols,
+                                               String orderby) throws SQLException {
+        if (orderby == null) {
+            orderby = cols;
+        }
+        String sql = String.format("select %s from \"%s\" order by %s",
+                                   cols, table_name, orderby);
+        Connection conn = st.getConnection();
+        PreparedStatement ps = conn.prepareStatement(sql, ResultSet.TYPE_FORWARD_ONLY,
+                                                     ResultSet.CONCUR_READ_ONLY);
+        ps.setFetchSize(300);
+        ResultSet rs = ps.executeQuery();
+        return rs;
     }
 
     public static int getRecordCount(Statement st, String table) throws SQLException {

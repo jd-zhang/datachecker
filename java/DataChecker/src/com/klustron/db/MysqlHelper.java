@@ -188,7 +188,7 @@ public class MysqlHelper {
         if (orderby == null) {
             orderby = cols;
         }
-        String sql = String.format("select %s from %s order by %s",
+        String sql = String.format("select %s from `%s` order by %s",
                                    cols, table_name, orderby);
         Connection conn = st.getConnection();
         PreparedStatement ps = conn.prepareStatement(sql, ResultSet.TYPE_FORWARD_ONLY,

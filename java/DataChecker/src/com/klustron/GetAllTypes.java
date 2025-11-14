@@ -3,7 +3,6 @@ package com.klustron;
 import static net.sourceforge.argparse4j.impl.Arguments.storeTrue;
 
 import java.sql.Connection;
-import java.sql.ResultSet;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -24,21 +23,6 @@ import net.sourceforge.argparse4j.inf.ArgumentParserException;
 import net.sourceforge.argparse4j.inf.Namespace;
 
 public class GetAllTypes {
-
-    public static Map<String, Integer> getColumTypes(String dbtype, Statement st, String table) throws Exception {
-        String sql = String.format("select * from %s where 1=0", table);
-        if (dbtype.equals("mysql")) {
-            sql = String.format("select * from `%s` where 1=0", table);
-        } else if(dbtype.equals("postgresql")) {
-            sql = String.format("select * from \"%s\" where 1=0", table);
-        } else if (dbtype.equals("sqlserver")) {
-            sql = String.format("select * from \"%s\" where 1=0", table);
-        }
-        ResultSet rs = st.executeQuery(sql);
-        Map<String, Integer> tmap = DatabaseUtil.getColumnTypeNameMap(rs);
-        rs.close();
-        return tmap;
-    }
 
     public static List<Object> getHandleAndTables(String dbtype, ConnectParam cp) throws Exception {
         List<Object> objList = new ArrayList<>();
@@ -75,6 +59,7 @@ public class GetAllTypes {
         return objList;
     }
 
+
     public static void getAllTypes(Namespace argmap) throws Exception {
         String dbtype = argmap.getString("dbtype");
         String regex = argmap.getString("table_filter");
@@ -90,7 +75,7 @@ public class GetAllTypes {
         names = (List<String>)srcList.get(2);
         Map<String, Integer> typemap = new HashMap<>();
         for (String tb : names) {
-            Map<String, Integer> tmap = getColumTypes(dbtype, st, tb);
+            Map<String, Integer> tmap = DatabaseUtil.getColumTypeNameMap(dbtype, st, tb);
             if (showdetail) {
                 System.out.printf("%s: %s\n", tb, tmap.toString());
             }

@@ -1,6 +1,7 @@
 package com.klustron.db;
 
 import java.sql.Connection;
+import java.sql.DatabaseMetaData;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
@@ -14,6 +15,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+
+import com.klustron.ConnectParam;
 
 public class DatabaseUtil {
 
@@ -56,6 +59,20 @@ public class DatabaseUtil {
             System.out.printf("fail to get record count for table %s : %s\n", table, ex.toString());
         }
         return -1;
+    }
+
+    public static int getRecourdCount(Statement st, String table, String dbtype) throws SQLException {
+        int res = -1;
+        if (dbtype.equals("mysql")) {
+           res = MysqlHelper.getRecordCount(st, table);
+        } else if(dbtype.equals("postgresql")) {
+           res = PostgresqlHelper.getRecordCount(st, table);
+        } else if (dbtype.equals("sqlserver")) {
+           res = SqlServerHelper.getRecordCount(st, table);
+        } else {
+           res = getRecordCount(st, table);
+        }
+        return res;
     }
 
     public static int getRecordCountUsingSQL(Statement st, String sql) throws SQLException {
@@ -252,6 +269,7 @@ public class DatabaseUtil {
         return Double.parseDouble(str1);
     }
 
+
     public static void closeResultSet(ResultSet rs) {
         if (rs != null) {
             try {
@@ -290,5 +308,101 @@ public class DatabaseUtil {
         }
     }
 
+    public static Connection getConnection(ConnectParam cp, String dbtype) {
+        Connection conn = null;
+        String host = cp.getHost();
+        int port = cp.getPort();
+        String user = cp.getUser();
+        String pass = cp.getPassword();
+        String db = cp.getDb();
+        if (dbtype.equals("mysql")) {
+           conn = MysqlHelper.getMySQLConnection(host, port, user, pass, db);
+        } else if(dbtype.equals("postgresql")) {
+            conn = PostgresqlHelper.getConnection(host, port, user, pass, db);
+        } else if (dbtype.equals("sqlserver")) {
+            conn = SqlServerHelper.getConnection(host, port, user, pass, db);
+        } else if (dbtype.equals("oracle")) {
+            conn = OracleHelper.getConnection(host, port, user, pass, db);
+        } else {
+            throw new RuntimeException(String.format("database %s not supported yet"));
+        }
+        return conn;
+    }
+
+    public static List<String> getTableNamesList(Statement st, String dbtype) throws Exception {
+        List<String> names = null;
+        if (dbtype.equals("mysql")) {
+           names = MysqlHelper.getTableNames(st);
+        } else if(dbtype.equals("postgresql")) {
+            names = PostgresqlHelper.getTableNames(st);
+        } else if (dbtype.equals("sqlserver")) {
+            names = SqlServerHelper.getTableNames(st);
+        } else {
+            throw new RuntimeException(String.format("database %s not supported yet"));
+        }
+        return names;
+    }
+
+    public static Map<String, Integer> getColumTypeNameMap(String dbtype, Statement st, String table) throws Exception {
+        String sql = String.format("select * from %s where 1=0", table);
+        if (dbtype.equals("mysql")) {
+            sql = String.format("select * from `%s` where 1=0", table);
+        } else if(dbtype.equals("postgresql")) {
+            sql = String.format("select * from \"%s\" where 1=0", table);
+        } else if (dbtype.equals("sqlserver")) {
+            sql = String.format("select * from \"%s\" where 1=0", table);
+        } else {
+            sql = String.format("select * from %s where 1=0", table);
+        }
+        ResultSet rs = st.executeQuery(sql);
+        Map<String, Integer> tmap = DatabaseUtil.getColumnTypeNameMap(rs);
+        rs.close();
+        return tmap;
+    }
+
+    public static Map<String, String> getColumnTypeMap(String dbtype, Statement st, String table) throws Exception {
+        String sql = String.format("select * from %s where 1=0", table);
+        if (dbtype.equals("mysql")) {
+            sql = String.format("select * from `%s` where 1=0", table);
+        } else if(dbtype.equals("postgresql")) {
+            sql = String.format("select * from \"%s\" where 1=0", table);
+        } else if (dbtype.equals("sqlserver")) {
+            sql = String.format("select * from \"%s\" where 1=0", table);
+        } else {
+            sql = String.format("select * from %s where 1=0", table);
+        }
+        ResultSet rs = st.executeQuery(sql);
+        String[] namesArr = getColumnNameArray(rs);
+        String[] typesArr = getColumnTypeNamesArray(rs);
+        rs.close();
+        Map<String, String> tmap = new HashMap<>();
+        for (int i = 0; i < namesArr.length; i++) {
+            tmap.put(namesArr[i], typesArr[i]);
+        }
+        return tmap;
+    }
+
+
+    public static List<String> getPrimaryKeys(DatabaseMetaData dbmeta,
+        String catalog, String schema, String table) throws Exception {
+        ResultSet rs = dbmeta.getPrimaryKeys(catalog, schema, table);
+        List<String> pkeys = new ArrayList<>();
+        while (rs.next()) {
+            pkeys.add(rs.getString(4));
+        }
+        rs.close();
+        return pkeys;
+    }
+
+    public static List<String> getUniqueKeys(DatabaseMetaData dbmeta,
+        String catalog, String schema, String table) throws Exception {
+        ResultSet rs = dbmeta.getIndexInfo(catalog, schema, table, true, true);
+        List<String> ukeys = new ArrayList<>();
+        while (rs.next()) {
+            ukeys.add(rs.getString(9));
+        }
+        rs.close();
+        return ukeys;
+    }
 
 }
