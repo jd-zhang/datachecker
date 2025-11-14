@@ -72,4 +72,15 @@ public class SqlServerHelper {
         return -1;
     }
 
+    public static List<String> getPrimaryKeys(Statement st, String owner, String table) throws Exception {
+        String sql = String.format("exec sp_pkeys @table_name='%s', @table_owner='%s'", table, owner);
+        ResultSet rs = st.executeQuery(sql);
+        List<String> pkeys = new ArrayList<>();
+        while (rs.next()) {
+
+        }
+        rs.close();
+        return pkeys;
+    }
+
 }

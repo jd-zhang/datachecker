@@ -44,8 +44,8 @@ public class GetDatabaseInfo {
                 continue;
             }
             Map<String, String> ctypemap = DatabaseUtil.getColumnTypeMap(dbtype, st, tb);
-            List<String> pkeys = DatabaseUtil.getPrimaryKeys(dbmeta, catalog, schema, tb);
-            List<String> ukeys = DatabaseUtil.getUniqueKeys(dbmeta, catalog, schema, tb);
+            List<String> pkeys = DatabaseUtil.getPrimaryKeys(st, catalog, schema, tb);
+            List<String> ukeys = DatabaseUtil.getUniqueKeys(st, catalog, schema, tb);
             System.out.printf("%s  primary keys:%s   unique keys:%s\n",
                 ctypemap.toString(), pkeys.toString(), ukeys.toString());
         }

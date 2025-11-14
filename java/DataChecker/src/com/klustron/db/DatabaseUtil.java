@@ -383,25 +383,37 @@ public class DatabaseUtil {
     }
 
 
-    public static List<String> getPrimaryKeys(DatabaseMetaData dbmeta,
-        String catalog, String schema, String table) throws Exception {
-        ResultSet rs = dbmeta.getPrimaryKeys(catalog, schema, table);
+    public static List<String> getPrimaryKeys(Statement st,
+        String catalog, String schema, String table) {
         List<String> pkeys = new ArrayList<>();
-        while (rs.next()) {
-            pkeys.add(rs.getString(4));
+        try {
+            DatabaseMetaData dbmeta = st.getConnection().getMetaData();
+            ResultSet rs = dbmeta.getPrimaryKeys(catalog, schema, table);
+
+            while (rs.next()) {
+                pkeys.add(rs.getString(4));
+            }
+            rs.close();
+        } catch (Exception ex) {
+
         }
-        rs.close();
         return pkeys;
     }
 
-    public static List<String> getUniqueKeys(DatabaseMetaData dbmeta,
-        String catalog, String schema, String table) throws Exception {
-        ResultSet rs = dbmeta.getIndexInfo(catalog, schema, table, true, true);
+    public static List<String> getUniqueKeys(Statement st,
+        String catalog, String schema, String table) {
         List<String> ukeys = new ArrayList<>();
-        while (rs.next()) {
-            ukeys.add(rs.getString(9));
+        try {
+            DatabaseMetaData dbmeta = st.getConnection().getMetaData();
+            ResultSet rs = dbmeta.getIndexInfo(catalog, schema, table, true,
+                                               true);
+            while (rs.next()) {
+                ukeys.add(rs.getString(9));
+            }
+            rs.close();
+        } catch (SQLException ex) {
+
         }
-        rs.close();
         return ukeys;
     }
 
