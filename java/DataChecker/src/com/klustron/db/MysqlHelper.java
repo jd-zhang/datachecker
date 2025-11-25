@@ -129,7 +129,7 @@ public class MysqlHelper {
         PrintStream ps = new PrintStream(new FileOutputStream(new File(outfile)));
         long curoff = 0;
         while (curoff < count) {
-            String sql = String.format("select %s from %s order by %s limit %d offset %d",
+            String sql = String.format("select %s from `%s` order by %s limit %d offset %d",
                                        cols, table_name, orderby, limit, curoff);
             ResultSet rs = st.executeQuery(sql);
             curoff += limit;
@@ -146,7 +146,7 @@ public class MysqlHelper {
             orderby = cols;
         }
         PrintStream fps = new PrintStream(new FileOutputStream(new File(outfile)));
-        String sql = String.format("select %s from %s order by %s",
+        String sql = String.format("select %s from `%s` order by %s",
                                    cols, table_name, orderby);
         Connection conn = st.getConnection();
         PreparedStatement ps = conn.prepareStatement(sql,
@@ -165,20 +165,8 @@ public class MysqlHelper {
         if (orderby == null) {
             orderby = cols;
         }
-        String sql = String.format("select %s from %s order by %s limit %d offset %d",
+        String sql = String.format("select %s from `%s` order by %s limit %d offset %d",
                                    cols, table_name, orderby, limit, offset);
-        ResultSet rs = st.executeQuery(sql);
-        return rs;
-    }
-
-    public static ResultSet getResultSet(Statement st, String table_name, String cols,
-                                         String orderby) throws SQLException {
-        if (orderby == null) {
-            orderby = cols;
-        }
-        String sql = String.format("select %s from %s order by %s",
-                                   cols, table_name, orderby);
-        st.setFetchSize(20000);
         ResultSet rs = st.executeQuery(sql);
         return rs;
     }
@@ -229,20 +217,6 @@ public class MysqlHelper {
         }
         rs.close();
         return resmap;
-    }
-
-    public static int getRecordCount(Statement st, String table) throws SQLException {
-        try {
-            ResultSet rs = st.executeQuery(String.format("select count(*) from `%s`",
-                                                         table));
-            rs.next();
-            int res = rs.getInt(1);
-            rs.close();
-            return res;
-        } catch (Exception ex) {
-            System.out.printf("fail to get record count for table %s : %s\n", table, ex.toString());
-        }
-        return -1;
     }
 
 }

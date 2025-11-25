@@ -6,6 +6,7 @@ import java.sql.ResultSet;
 import java.sql.Statement;
 import java.util.List;
 
+import com.klustron.db.DatabaseUtil;
 import com.klustron.db.SqlServerHelper;
 
 public class TestSQLServer1 {
@@ -53,12 +54,18 @@ public class TestSQLServer1 {
         Connection conn = SqlServerHelper.getConnection("192.168.0.18", 1433, "sa", "Kunlun1#", "testdb");
         Statement st = conn.createStatement();
         List<String> tbnames = SqlServerHelper.getTableNames(st);
-        st.close();
-        conn.close();
         for (String tb: tbnames) {
             System.out.printf("%s\n", tb);
+            //List<String> pkeys = SqlServerHelper.getPrimaryKeys(st, "dbo", tb);
+            //List<String> ukeys = SqlServerHelper.getUniqueKeys(st, "dbo", tb);
+            List<String> pkeys = DatabaseUtil.getPrimaryKeys(st, "testdb", "dbo", tb);
+            List<String> ukeys = DatabaseUtil.getUniqueKeys(st, "testdb", "dbo", tb);
+            System.out.printf("primary keys:%s, unique keys:%s\n", pkeys.toString(), ukeys.toString());
         }
+        st.close();
+        conn.close();
     }
+
 
     public static void main(String[] args) throws Exception {
         test2();

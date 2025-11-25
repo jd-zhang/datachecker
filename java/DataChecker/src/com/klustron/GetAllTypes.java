@@ -75,7 +75,7 @@ public class GetAllTypes {
         names = (List<String>)srcList.get(2);
         Map<String, Integer> typemap = new HashMap<>();
         for (String tb : names) {
-            Map<String, Integer> tmap = DatabaseUtil.getColumTypeNameMap(dbtype, st, tb);
+            Map<String, Integer> tmap = DatabaseUtil.getTypeNameMap(dbtype, st, tb);
             if (showdetail) {
                 System.out.printf("%s: %s\n", tb, tmap.toString());
             }

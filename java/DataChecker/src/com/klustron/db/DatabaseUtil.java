@@ -47,6 +47,50 @@ public class DatabaseUtil {
         }
     }
 
+    public static String getQuotedTableName(String dbtype, String tb) {
+        String quote_tb = tb;
+        if (dbtype.startsWith("mysql")) {
+            quote_tb = String.format("`%s`", tb);
+        } else if(dbtype.startsWith("postgresql") ||
+                dbtype.startsWith("sqlserver") ||
+                dbtype.startsWith("oracle")) {
+            quote_tb = String.format("\"%s\"", tb);
+        }
+        return quote_tb;
+    }
+
+    public static String genFetchAllSql(String dbtype, String table_name, String cols, String orderby) {
+        if (orderby == null) {
+            orderby = cols;
+        }
+        String sql = String.format("select %s from %s order by %s",
+                                   cols, getQuotedTableName(dbtype, table_name), orderby);
+        return sql;
+    }
+
+    public static String genFetchAllSql(String dbtype, String table_name,
+        List<String> fields, List<String> pkeys, List<String> ukeys) {
+        String fstr = String.join(",", fields);
+        String orderby = fstr;
+        if (pkeys.size() > 0) {
+            orderby = String.join(",", pkeys);
+            fstr = fixColumnList(fields, pkeys);
+        } else if (ukeys.size() > 0) {
+            orderby = String.join(",", ukeys);
+            fstr = fixColumnList(fields, ukeys);
+        }
+        return genFetchAllSql(dbtype, table_name, fstr, orderby);
+    }
+
+    public static ResultSet getResultSet(Statement st, String dbtype, String table_name, String cols,
+                                         String orderby) throws SQLException {
+        String sql = genFetchAllSql(dbtype, table_name, cols, orderby);
+        st.setFetchSize(20000);
+        ResultSet rs = st.executeQuery(sql);
+        return rs;
+    }
+
+
     public static int getRecordCount(Statement st, String table) throws SQLException {
         try {
             ResultSet rs = st.executeQuery(String.format("select count(*) from %s",
@@ -56,23 +100,14 @@ public class DatabaseUtil {
             rs.close();
             return res;
         } catch (Exception ex) {
-            System.out.printf("fail to get record count for table %s : %s\n", table, ex.toString());
+            //System.out.printf("fail to get record count for table %s : %s\n", table, ex.toString());
+            ex.printStackTrace();
         }
         return -1;
     }
 
-    public static int getRecourdCount(Statement st, String table, String dbtype) throws SQLException {
-        int res = -1;
-        if (dbtype.equals("mysql")) {
-           res = MysqlHelper.getRecordCount(st, table);
-        } else if(dbtype.equals("postgresql")) {
-           res = PostgresqlHelper.getRecordCount(st, table);
-        } else if (dbtype.equals("sqlserver")) {
-           res = SqlServerHelper.getRecordCount(st, table);
-        } else {
-           res = getRecordCount(st, table);
-        }
-        return res;
+    public static int getRecordCount(Statement st, String table, String dbtype) throws SQLException {
+        return getRecordCount(st, getQuotedTableName(dbtype, table));
     }
 
     public static int getRecordCountUsingSQL(Statement st, String sql) throws SQLException {
@@ -110,6 +145,27 @@ public class DatabaseUtil {
         return Arrays.asList(arr);
     }
 
+    public static String[] getColumnTypeNameArray(ResultSet rs) {
+        try {
+            ResultSetMetaData rsmeta = rs.getMetaData();
+            int cnt = rsmeta.getColumnCount();
+            String[] ret = new String[rsmeta.getColumnCount()];
+            for (int i = 1; i <= cnt; i++) {
+                ret[i-1] = rsmeta.getColumnTypeName(i);
+            }
+            return ret;
+        } catch (Exception ex) {
+            return null;
+        }
+    }
+
+    public static List<String> getColumnTypeNameList(ResultSet rs) {
+        String[] arr = getColumnTypeNameArray(rs);
+        if (arr == null) {
+            return null;
+        }
+        return Arrays.asList(arr);
+    }
 
     public static int[] getColumnTypeArray(ResultSet rs) {
         try {
@@ -125,10 +181,23 @@ public class DatabaseUtil {
         }
     }
 
-    public static Map<String, Integer> getColumnTypeNameMap(ResultSet rs) {
-        String[] names = getColumnTypeNamesArray(rs);
-        int[] types = getColumnTypeArray(rs);
-        Map<String, Integer> typemap = new HashMap<>();
+    public static List<Integer> getColumnTypeList(ResultSet rs) {
+        int[] arr = getColumnTypeArray(rs);
+        if (arr == null) {
+            return null;
+        }
+        List<Integer> ret = new ArrayList<>();
+        for (int i = 0; i < arr.length; i++) {
+            ret.add(arr[i]);
+        }
+        return ret;
+    }
+
+
+    public static Map<String, String> getColumnTypeNameMap(ResultSet rs) {
+        String[] names = getColumnNameArray(rs);
+        String[] types = getColumnTypeNameArray(rs);
+        Map<String, String> typemap = new HashMap<>();
         for (int i = 0; i < names.length; i++) {
             typemap.put(names[i], types[i]);
         }
@@ -145,33 +214,20 @@ public class DatabaseUtil {
         return typemap;
     }
 
-    public static List<Integer> getColumnTypeList(ResultSet rs) {
-        int[] arr = getColumnTypeArray(rs);
-        if (arr == null) {
-            return null;
+    /*
+     * Return the map from type_name to type(int)
+     */
+    public static Map<String, Integer> getTypeNameMap(ResultSet rs) {
+        String[] names = getColumnTypeNameArray(rs);
+        int[] types = getColumnTypeArray(rs);
+        Map<String, Integer> typemap = new HashMap<>();
+        for (int i = 0; i < names.length; i++) {
+            typemap.put(names[i], types[i]);
         }
-        List<Integer> ret = new ArrayList<>();
-        for (int i = 0; i < arr.length; i++) {
-            ret.add(arr[i]);
-        }
-        return ret;
+        return typemap;
     }
 
-    public static String[] getColumnTypeNamesArray(ResultSet rs) {
-        try {
-            ResultSetMetaData rsmeta = rs.getMetaData();
-            int cnt = rsmeta.getColumnCount();
-            String[] ret = new String[rsmeta.getColumnCount()];
-            for (int i = 1; i <= cnt; i++) {
-                ret[i-1] = rsmeta.getColumnTypeName(i);
-            }
-            return ret;
-        } catch (Exception ex) {
-            return null;
-        }
-    }
-
-    public static String fixColumnList(List<String> columns, List<String> orderby) {
+   public static String fixColumnList(List<String> columns, List<String> orderby) {
         Set<String> orderset = new HashSet<>();
         List<String> canonList = new ArrayList<>();
         for (String field: orderby) {
@@ -265,6 +321,9 @@ public class DatabaseUtil {
 
 
     public static double reducePrecision(double v, DecimalFormat df) {
+        if (df == null) {
+            return v;
+        }
         String str1 = df.format(v);
         return Double.parseDouble(str1);
     }
@@ -315,13 +374,13 @@ public class DatabaseUtil {
         String user = cp.getUser();
         String pass = cp.getPassword();
         String db = cp.getDb();
-        if (dbtype.equals("mysql")) {
+        if (dbtype.startsWith("mysql")) {
            conn = MysqlHelper.getMySQLConnection(host, port, user, pass, db);
-        } else if(dbtype.equals("postgresql")) {
+        } else if(dbtype.startsWith("postgres")) {
             conn = PostgresqlHelper.getConnection(host, port, user, pass, db);
-        } else if (dbtype.equals("sqlserver")) {
+        } else if (dbtype.startsWith("sqlserver")) {
             conn = SqlServerHelper.getConnection(host, port, user, pass, db);
-        } else if (dbtype.equals("oracle")) {
+        } else if (dbtype.startsWith("oracle")) {
             conn = OracleHelper.getConnection(host, port, user, pass, db);
         } else {
             throw new RuntimeException(String.format("database %s not supported yet"));
@@ -331,58 +390,63 @@ public class DatabaseUtil {
 
     public static List<String> getTableNamesList(Statement st, String dbtype) throws Exception {
         List<String> names = null;
-        if (dbtype.equals("mysql")) {
+        if (dbtype.startsWith("mysql")) {
            names = MysqlHelper.getTableNames(st);
-        } else if(dbtype.equals("postgresql")) {
+        } else if(dbtype.startsWith("postgresql")) {
             names = PostgresqlHelper.getTableNames(st);
-        } else if (dbtype.equals("sqlserver")) {
+        } else if (dbtype.startsWith("sqlserver")) {
             names = SqlServerHelper.getTableNames(st);
+        } else if (dbtype.startsWith("oracle")) {
+            names = OracleHelper.getTableNames(st);
         } else {
             throw new RuntimeException(String.format("database %s not supported yet"));
         }
         return names;
     }
 
-    public static Map<String, Integer> getColumTypeNameMap(String dbtype, Statement st, String table) throws Exception {
-        String sql = String.format("select * from %s where 1=0", table);
-        if (dbtype.equals("mysql")) {
-            sql = String.format("select * from `%s` where 1=0", table);
-        } else if(dbtype.equals("postgresql")) {
-            sql = String.format("select * from \"%s\" where 1=0", table);
-        } else if (dbtype.equals("sqlserver")) {
-            sql = String.format("select * from \"%s\" where 1=0", table);
-        } else {
-            sql = String.format("select * from %s where 1=0", table);
-        }
+    public static ResultSet getEmptyRSFromTable(String dbtype, Statement st, String table) throws Exception {
+        String quote_tb = getQuotedTableName(dbtype, table);
+        String sql = String.format("select * from %s where 1=0", quote_tb);
         ResultSet rs = st.executeQuery(sql);
-        Map<String, Integer> tmap = DatabaseUtil.getColumnTypeNameMap(rs);
+        return rs;
+    }
+
+
+
+    public static List<String> getColumnNameList(Statement st, String table, String dbtype) throws Exception {
+        ResultSet rs = getEmptyRSFromTable(dbtype, st, table);
+        List<String> columns = getColumnNameList(rs);
+        rs.close();
+        return columns;
+    }
+
+    public static Map<String, Integer> getTypeNameMap(String dbtype, Statement st, String table) throws Exception {
+        ResultSet rs = getEmptyRSFromTable(dbtype, st, table);
+        Map<String, Integer> tmap = getTypeNameMap(rs);
         rs.close();
         return tmap;
     }
 
-    public static Map<String, String> getColumnTypeMap(String dbtype, Statement st, String table) throws Exception {
-        String sql = String.format("select * from %s where 1=0", table);
-        if (dbtype.equals("mysql")) {
-            sql = String.format("select * from `%s` where 1=0", table);
-        } else if(dbtype.equals("postgresql")) {
-            sql = String.format("select * from \"%s\" where 1=0", table);
-        } else if (dbtype.equals("sqlserver")) {
-            sql = String.format("select * from \"%s\" where 1=0", table);
-        } else {
-            sql = String.format("select * from %s where 1=0", table);
-        }
-        ResultSet rs = st.executeQuery(sql);
-        String[] namesArr = getColumnNameArray(rs);
-        String[] typesArr = getColumnTypeNamesArray(rs);
+    public static Map<String, String> getColumnTypeNameMap(String dbtype, Statement st, String table) throws Exception {
+        ResultSet rs = getEmptyRSFromTable(dbtype, st, table);
+        Map<String, String> tmap = getColumnTypeNameMap(rs);
         rs.close();
-        Map<String, String> tmap = new HashMap<>();
-        for (int i = 0; i < namesArr.length; i++) {
-            tmap.put(namesArr[i], typesArr[i]);
-        }
         return tmap;
     }
 
+    public static Map<String, Integer> getColumnTypeMap(String dbtype, Statement st, String table) throws Exception {
+        ResultSet rs = getEmptyRSFromTable(dbtype, st, table);
+        Map<String, Integer> tmap = getColumnTypeMap(rs);
+        rs.close();
+        return tmap;
+    }
 
+    /*
+     * For Oracle: catalog is usually null, schema is usually user_name(uppercase)
+     * For Mysql: catalog=dbname, schema=null (schema=dbname也可以？一般传null)
+     * For PostgreSQL:catalog=null,  schema即为schema, public或其他
+     * For SQLServer: catalog=dbname, schema为arch名称，比如dbo
+     */
     public static List<String> getPrimaryKeys(Statement st,
         String catalog, String schema, String table) {
         List<String> pkeys = new ArrayList<>();
@@ -395,11 +459,23 @@ public class DatabaseUtil {
             }
             rs.close();
         } catch (Exception ex) {
-
+            ex.printStackTrace();
         }
         return pkeys;
     }
 
+    public static List<String> getPrimaryKeys(Statement st, Map<String, String> pmap, String table) {
+        String catalog = pmap.getOrDefault("catalog", null);
+        String schema = pmap.getOrDefault("schema", null);
+        return getPrimaryKeys(st, catalog, schema, table);
+    }
+
+    /*
+    * For Oracle: catalog is usually null, schema is usually user_name(uppercase)
+    * For Mysql: catalog=dbname, schema=null (schema=dbname也可以？一般传null)
+    * For PostgreSQL:catalog=null,  schema即为schema, public或其他
+    * For SQLServer: catalog=dbname, schema为arch名称，比如dbo
+    */
     public static List<String> getUniqueKeys(Statement st,
         String catalog, String schema, String table) {
         List<String> ukeys = new ArrayList<>();
@@ -408,13 +484,55 @@ public class DatabaseUtil {
             ResultSet rs = dbmeta.getIndexInfo(catalog, schema, table, true,
                                                true);
             while (rs.next()) {
+                String colname = rs.getString(9);
+                if (colname == null || colname.equals("null")) {
+                    continue;
+                }
                 ukeys.add(rs.getString(9));
             }
             rs.close();
         } catch (SQLException ex) {
-
+            ex.printStackTrace();
         }
         return ukeys;
     }
+
+    public static List<String> getUniqueKeys(Statement st, Map<String, String> pmap, String table) {
+        String catalog = pmap.getOrDefault("catalog", null);
+        String schema = pmap.getOrDefault("schema", null);
+        return getUniqueKeys(st, catalog, schema, table);
+    }
+
+    public static void dumpTableToTable(Statement srcSt,
+                                        String srcType,
+                                        String srcTb0,
+                                        List<String> srcCols,
+                                        Statement dstSt,
+                                        String dstType,
+                                        String dstTb0,
+                                        List<String> dstCols)
+    throws SQLException {
+        String srcTb = getQuotedTableName(srcType, srcTb0);
+        String dstTb = getQuotedTableName(dstType, dstTb0);
+        String srcColStr = String.join(",", srcCols);
+        String dstColStr = String.join(",", dstCols);
+        String srcSql = String.format("select %s from %s", srcColStr, srcTb);
+        String[] arr = new String[dstCols.size()];
+        Arrays.fill(arr, "?");
+        String repStr = String.join(",", arr);
+        String dstSql = String.format("insert into %s(%s) values(%s)",
+                                      dstTb, dstColStr, repStr);
+        Connection dstCon = dstSt.getConnection();
+        PreparedStatement ps = dstCon.prepareStatement(dstSql);
+        ResultSet rs = srcSt.executeQuery(srcSql);
+        int[] types = DatabaseUtil.getColumnTypeArray(rs);
+        while (rs.next()) {
+            SqlResultDumper.dumpResultToPreparedStatement(rs, ps, types);
+            ps.execute();
+        }
+        rs.close();
+        ps.close();
+    }
+
 
 }

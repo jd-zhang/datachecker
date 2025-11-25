@@ -102,7 +102,10 @@ public class SqlResultComparator {
         }
     }
 
-    public static int compareString(String str1, String str2, String collator_name, String version) {
+    public static int compareString(String str1,
+                                    String str2,
+                                    String collator_name,
+                                    String version) {
         Collator collator = MysqlCollation.getCollator(collator_name, version);
         return collator.compare(str1, str2);
     }
@@ -138,7 +141,7 @@ public class SqlResultComparator {
             return false;
         }
         return Arrays.equals(v1.getBytes(1, (int)v1.length()),
-                              v2.getBytes(1, (int)v2.length()));
+                             v2.getBytes(1, (int)v2.length()));
     }
 
     public static int compareBlob(Blob v1, Blob v2) throws SQLException {
@@ -198,7 +201,9 @@ public class SqlResultComparator {
     // check if the records are same.
     public static boolean checkRecordMap(Map<String, Object> map1,
                                          Map<String, Object> map2,
-                                         String[] columns, int []types) throws SQLException {
+                                         String[] columns,
+                                         int[] types)
+                                                 throws SQLException {
         for (int i = 1; i <= types.length; i++) {
             int t = types[i-1];
             switch(t) {
@@ -272,7 +277,7 @@ public class SqlResultComparator {
                     if (!checkBytes(bytes1, bytes2)) {
                         return false;
                     }
-                   break;
+                    break;
                 case Types.BLOB:
                     Blob blob1 = (Blob)map1.get(columns[i-1]);
                     Blob blob2 = (Blob)map2.get(columns[i-1]);
@@ -299,17 +304,11 @@ public class SqlResultComparator {
         return true;
     }
 
-    public static int compare_Resultset_Record(ResultSet r1, ResultSet r2, int[] types, String[] orderbys) {
-           // TODO: add the logic
-           return -1;
-    }
-
-    public static boolean check_Resultset_Record(ResultSet r1, ResultSet rs2, int[] types) {
-        return false;
-    }
-
-    public static boolean checkRecord_MySQL_Klustron(ResultSet rs1, ResultSet rs2, int[] types,
-                                                     DecimalFormat df) throws SQLException {
+    public static boolean check_Resultset_Record(ResultSet rs1,
+                                                 ResultSet rs2,
+                                                 int[] types,
+                                                 DecimalFormat df)
+                                                         throws SQLException {
         for (int i = 1; i <= types.length; i++) {
             int t = types[i-1];
             switch(t) {
@@ -384,12 +383,12 @@ public class SqlResultComparator {
                     break;
                 case Types.BINARY:
                 case Types.VARBINARY:
-                   byte[] bytes1 = rs1.getBytes(i);
-                   byte[] bytes2 = rs2.getBytes(i);
-                   if (!checkBytes(bytes1, bytes2)) {
-                       return false;
-                   }
-                   break;
+                    byte[] bytes1 = rs1.getBytes(i);
+                    byte[] bytes2 = rs2.getBytes(i);
+                    if (!checkBytes(bytes1, bytes2)) {
+                        return false;
+                    }
+                    break;
                 case Types.BLOB:
                     Blob blob1 = rs1.getBlob(i);
                     Blob blob2 = rs2.getBlob(i);
@@ -416,26 +415,27 @@ public class SqlResultComparator {
         return true;
     }
 
-    public static CheckResult check_MySQL_Klustron(ResultSet rs1, ResultSet rs2,
-                                                   CommonCheckParam param) throws SQLException {
+    public static CheckResult check_ResultSets(ResultSet rs1,
+                                               ResultSet rs2,
+                                               CommonCheckParam param,
+                                               DecimalFormat df)
+                                                       throws SQLException {
         String[] columns = DatabaseUtil.getColumnNameArray(rs1);
         int[] colTypes = DatabaseUtil.getColumnTypeArray(rs2);
         boolean isSame = true;
         String info = "Records are same";
-        String fmt = String.format("0.%sE0", "#".repeat(param.getDoublePrecision() - 1));
-        DecimalFormat df = new DecimalFormat(fmt);
         while(true) {
             boolean has1 = rs1.next();
             boolean has2 = rs2.next();
             param.incrCount();
             param.handleSleep();
             if (has1 && has2) {
-                isSame = checkRecord_MySQL_Klustron(rs1, rs2, colTypes, df);
+                isSame = check_Resultset_Record(rs1, rs2, colTypes, df);
                 if (!isSame) {
                     info = String.format(
-                        "the record are different, record in source is:%s, record in target is:%s",
-                        SqlResultHelper.getRecordAsString(rs1, columns, false),
-                        SqlResultHelper.getRecordAsString(rs2, columns, false));
+                                         "the record are different, record in source is:%s, record in target is:%s",
+                                         SqlResultHelper.getRecordAsString(rs1, columns, false),
+                                         SqlResultHelper.getRecordAsString(rs2, columns, false));
                     break;
                 }
             } else if (has1 && !has2) {
@@ -455,8 +455,12 @@ public class SqlResultComparator {
         return new CheckResult(isSame, info);
     }
 
-    public static int compareRecord_MySQL_Klustron(ResultSet rs1, ResultSet rs2,
-                                                   int[] types, DecimalFormat df) throws SQLException {
+
+    public static int compare_Resultset_Record(ResultSet rs1,
+                                               ResultSet rs2,
+                                               int[] types,
+                                               DecimalFormat df)
+                                                       throws SQLException {
         for (int i = 1; i <= types.length; i++) {
             int t = types[i-1];
             int cmp = 0;
@@ -540,13 +544,13 @@ public class SqlResultComparator {
                     break;
                 case Types.BINARY:
                 case Types.VARBINARY:
-                   byte[] bytes1 = rs1.getBytes(i);
-                   byte[] bytes2 = rs2.getBytes(i);
-                   cmp = compareBytes(bytes1, bytes2);
-                   if (cmp != 0) {
-                       return cmp;
-                   }
-                   break;
+                    byte[] bytes1 = rs1.getBytes(i);
+                    byte[] bytes2 = rs2.getBytes(i);
+                    cmp = compareBytes(bytes1, bytes2);
+                    if (cmp != 0) {
+                        return cmp;
+                    }
+                    break;
                 case Types.BLOB:
                     Blob blob1 = rs1.getBlob(i);
                     Blob blob2 = rs2.getBlob(i);
@@ -576,17 +580,20 @@ public class SqlResultComparator {
         return 0;
     }
 
-    public static int compare_MySQL_Klustron(ResultSet rs1, ResultSet rs2, CommonCheckParam param) throws SQLException {
+    public static int compare_ResultSets(ResultSet rs1,
+                                         ResultSet rs2,
+                                         CommonCheckParam param,
+                                         DecimalFormat df)
+                                                 throws SQLException {
         int[] coltypes = DatabaseUtil.getColumnTypeArray(rs1);
         String[] colnames1 = DatabaseUtil.getColumnNameArray(rs1);
         String[] colnames2 = DatabaseUtil.getColumnNameArray(rs2);
         boolean has1 = rs1.next(), has2 = rs2.next();
         int diffcnt = 0;
         int threshold = param.getTableMax();
-        String fmt = String.format("0.%sE0", "#".repeat(param.getDoublePrecision() - 1));
-        DecimalFormat df = new DecimalFormat(fmt);
+
         while (diffcnt < threshold && has1 && has2) {
-            int cmp = compareRecord_MySQL_Klustron(rs1, rs2, coltypes, df);
+            int cmp = compare_Resultset_Record(rs1, rs2, coltypes, df);
             param.incrCount();
             param.handleSleep();
             if (cmp < 0) {
@@ -624,6 +631,43 @@ public class SqlResultComparator {
         return diffcnt;
     }
 
+    public static CheckResult check_MySQL_Klustron(ResultSet rs1,
+                                                   ResultSet rs2,
+                                                   CommonCheckParam param)
+                                                           throws SQLException {
+        String fmt = String.format("0.%sE0", "#".repeat(param.getDoublePrecision() - 1));
+        DecimalFormat df = new DecimalFormat(fmt);
+        return check_ResultSets(rs1, rs2, param, df);
+    }
 
+    public static int compare_MySQL_Klustron(ResultSet rs1,
+                                             ResultSet rs2,
+                                             CommonCheckParam param)
+                                                     throws SQLException {
+        String fmt = String.format("0.%sE0", "#".repeat(param.getDoublePrecision() - 1));
+        DecimalFormat df = new DecimalFormat(fmt);
+        return compare_ResultSets(rs1, rs2, param, df);
+    }
+
+    public static CheckResult check_SQLServer_Klustron(ResultSet rs1,
+                                                   ResultSet rs2,
+                                                   CommonCheckParam param)
+                                                           throws SQLException {
+        return check_ResultSets(rs1, rs2, param, null);
+    }
+
+    public static CheckResult check_Oracle_Klustron(ResultSet rs1,
+                                                       ResultSet rs2,
+                                                       CommonCheckParam param)
+                                                               throws SQLException {
+            return check_ResultSets(rs1, rs2, param, null);
+        }
+
+    public static int compare_SQLServer_Klustron(ResultSet rs1,
+                                             ResultSet rs2,
+                                             CommonCheckParam param)
+                                                     throws SQLException {
+        return compare_ResultSets(rs1, rs2, param, null);
+    }
 
 }

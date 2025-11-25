@@ -1,7 +1,6 @@
 package com.klustron;
 
 import java.sql.Connection;
-import java.sql.DatabaseMetaData;
 import java.sql.Statement;
 import java.util.List;
 import java.util.Map;
@@ -38,12 +37,11 @@ public class GetDatabaseInfo {
                 schema = "dbo";
             }
         }
-        DatabaseMetaData dbmeta = conn.getMetaData();
         for (String tb: namesList) {
             if (!pattern.matcher(tb).matches()) {
                 continue;
             }
-            Map<String, String> ctypemap = DatabaseUtil.getColumnTypeMap(dbtype, st, tb);
+            Map<String, String> ctypemap = DatabaseUtil.getColumnTypeNameMap(dbtype, st, tb);
             List<String> pkeys = DatabaseUtil.getPrimaryKeys(st, catalog, schema, tb);
             List<String> ukeys = DatabaseUtil.getUniqueKeys(st, catalog, schema, tb);
             System.out.printf("%s  primary keys:%s   unique keys:%s\n",

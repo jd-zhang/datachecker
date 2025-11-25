@@ -2,6 +2,11 @@ package com.klustron.db;
 
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.List;
 
 public class OracleHelper {
 
@@ -24,5 +29,16 @@ public class OracleHelper {
             ex.printStackTrace();
             return null;
         }
+    }
+
+    public static List<String> getTableNames(Statement st) throws SQLException {
+        ResultSet rs = st.executeQuery(
+            "SELECT table_name FROM user_tables");
+        List<String> res = new ArrayList<>();
+        while (rs.next()) {
+            res.add(rs.getString(1));
+        }
+        rs.close();
+        return res;
     }
 }

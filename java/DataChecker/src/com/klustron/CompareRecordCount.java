@@ -25,18 +25,6 @@ import net.sourceforge.argparse4j.inf.Namespace;
 public class CompareRecordCount {
 
 
-    public static int getRecordCount(String dbtype, Statement st, String table) throws Exception {
-        if (dbtype.equals("mysql")) {
-            return MysqlHelper.getRecordCount(st, table);
-        } else if(dbtype.equals("postgresql")) {
-            return PostgresqlHelper.getRecordCount(st, table);
-        } else if (dbtype.equals("sqlserver")) {
-            return SqlServerHelper.getRecordCount(st, table);
-        } else {
-            return DatabaseUtil.getRecordCount(st, table);
-        }
-    }
-
     public static List<Object> getResList1(String dbtype, ConnectParam cp) throws Exception {
         List<Object> objList = new ArrayList<>();
         Connection conn = null;
@@ -99,7 +87,7 @@ public class CompareRecordCount {
                 continue;
             }
             //System.out.printf("checking %s on src\n", tb);
-            int cnt = getRecordCount(src, srcSt, tb);
+            int cnt = DatabaseUtil.getRecordCount(srcSt, src, tb);
             srcMap.put(tb.toLowerCase(), cnt);
         }
         for (String tb: dstNames) {
@@ -108,7 +96,7 @@ public class CompareRecordCount {
                 continue;
             }
             //System.out.printf("checking %s on dest\n", tb);
-            int cnt = getRecordCount(dest, dstSt, tb);
+            int cnt = DatabaseUtil.getRecordCount(dstSt, dest, tb);
             dstMap.put(tb.toLowerCase(), cnt);
         }
         for (String tb:names) {
